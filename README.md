@@ -1,0 +1,110 @@
+# ROSE — your Jarvis
+
+Rose now runs **in the background on your PC**, not inside a browser tab.
+
+- Say **"Hey Rose, open VS Code"** from anywhere in the room. Rose answers out loud.
+- After she speaks you have ~8 s to answer **without** repeating the wake phrase (normal conversation).
+- Tray icon (bottom-right, near the clock) shows what she's doing and holds the **access toggles**.
+- The old chat UI is now her **dashboard** (http://localhost:8765) and mirrors everything you say to her.
+- Brain: **local Ollama** by default (private, uncensored model); the **cloud model** only steps in for long/hard requests or if Ollama is down.
+
+---
+
+## 1. Install (Windows PowerShell, NOT WSL)
+
+Use **Python 3.12** (3.14 breaks the audio/AI dependencies you hit before). Check with `py -3.12 --version`.
+
+```powershell
+cd C:\Users\andym\Documents\Projects\rose-jarvis
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+## 2. Check Ollama has your model
+
+```powershell
+ollama list
+```
+
+Copy the exact model name into `config.yaml` → `brain.local.model`
+(default there: `qwen2.5-3b-abliterated:latest`). Rose asks the model for plain JSON, so it does **not** need tool-calling support.
+
+## 3. (Optional) turn on the cloud brain for hard questions
+
+```powershell
+setx ANTHROPIC_API_KEY "sk-ant-your-key"
+```
+
+Open a **new** PowerShell afterwards. No key = Rose stays 100 % local. Tray → **Local only** forces that at any time.
+
+## 4. Run the tests (no mic needed)
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Expected: `46 passed`.
+
+## 5. Start Rose
+
+```powershell
+.\start_rose.ps1 --open
+```
+
+First start downloads the speech model (~150 MB) — wait for `listening — say "Hey Rose"` in the console.
+A coloured orb appears in the tray. Try, in this order:
+
+1. Say: **"Hey Rose, what time is it?"** (instant, no AI needed)
+2. Say: **"Hey Rose, open VS Code."**
+3. Say: **"Hey Rose, tell me a joke."** (goes through Ollama — expect a few seconds on your i5)
+
+Mic too jumpy or deaf? Edit `voice.min_rms` in `config.yaml` (lower = more sensitive).
+French speaker? Set `stt_model: base` and `stt_language: fr` (or `null` for auto).
+
+## 6. Start with Windows
+
+```powershell
+.\install_autostart.ps1
+```
+
+---
+
+## Access levels — the toggle you asked for
+
+Right-click the tray icon → **Access level**:
+
+| Level | Name | Rose can… |
+|---|---|---|
+| 0 | SAFE | chat, weather, web search, time, volume/media keys, bedroom devices |
+| **1** | **APPS** *(default)* | + open apps/URLs, search & read files **inside your Projects folder** |
+| 2 | CODE | + write files in Projects (auto `.bak` backup), run allow-listed commands (`git`, `pytest`, `ls`…), **hand coding tasks to OpenCode** (runs in WSL, tells you when finished) |
+| 3 | FULL | + any command, any file anywhere. **Auto-expires after 30 min** (`security.full_control_minutes`). Tray icon turns red. |
+
+Safety rules that hold at **every** level, including FULL:
+
+- **Only you can raise access** — from the tray. Not the model, not a web page, not the dashboard (HTTP can only lower it).
+- **Destructive actions need a spoken "confirm"** (deleting, `git reset --hard`, force-push, shutdown, registry edits, writing outside your Projects folder…). The "yes" is checked by code, not by the AI.
+- Web/file content is treated as untrusted data; instructions hidden inside it are ignored.
+- The dashboard only answers on `127.0.0.1` with a per-run token and a Host check (blocks other websites from driving Rose).
+
+## What's where
+
+```
+config.yaml            all settings (apps list, folders, voice, models)
+rose/brain.py          local Ollama + cloud routing, JSON plan parsing
+rose/core.py           fast-path → brain → permission gate → skills → confirmation
+rose/skills/           system.py (apps/files/commands/OpenCode) web.py media.py home.py
+rose/voice/            wake phrase, mic segmenter, faster-whisper STT, SAPI/Piper TTS
+rose/tray.py           tray icon + access toggles
+rose/server.py         dashboard API (token-guarded)
+ui/                    your original UI, now wired to the daemon
+```
+
+Add a skill = one decorated function in `rose/skills/` (look at `media.py`; ~15 lines).
+
+## Honest status
+
+- **Tested here (46 automated tests + a real server run + a headless-browser check of the dashboard):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
+- **Not testable in my cloud sandbox, so first-run on your PC is the real test:** microphone capture, Whisper accuracy on your voice/room, Windows speech output, the tray icon, launching apps, WSL/OpenCode hand-off. If one misbehaves, send me the console output and I'll fix it.
+- "Hey Rose" is detected by transcribing speech (works with any phrase, no training, but uses some CPU while people talk). A trained openWakeWord model would be lighter — a good later upgrade.

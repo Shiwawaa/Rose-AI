@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="theme-color" content="#090d15"/>
+  <meta name="rose-token" content="__ROSE_TOKEN__"/>
+  <title>Rose — Bedroom AI</title>
+  <!--
+  ╔══════════════════════════════════════════════════════╗
+  ║  ROSE — Smart Bedroom AI                            ║
+  ║  File 1/3 : index.html  (structure only)            ║
+  ║  Styles  →  style.css  |  Logic  →  app.js          ║
+  ╚══════════════════════════════════════════════════════╝
+  -->
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ╔══════════ HEADER ══════════╗ -->
+  <header class="header">
+    <div class="header-left">
+      <div class="rose-avatar">
+        <div class="avatar-ring ring-outer"></div>
+        <div class="avatar-ring ring-inner"></div>
+        <div class="avatar-core" id="avatarCore">🌸</div>
+      </div>
+      <div class="header-info">
+        <h1 class="rose-title">ROSE</h1>
+        <div class="rose-sub">
+          <span class="status-led" id="statusLed"></span>
+          <span id="statusLabel">ONLINE · BEDROOM AI</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-dots">
+      <span class="hdot" data-device="lights"   title="Lights"></span>
+      <span class="hdot" data-device="neons"    title="Neons"></span>
+      <span class="hdot" data-device="ac"       title="AC"></span>
+      <span class="hdot" data-device="curtains" title="Curtains"></span>
+      <span class="hdot" data-device="tv"       title="TV"></span>
+    </div>
+  </header>
+
+  <!-- ╔══════════ TAB BAR ══════════╗ -->
+  <nav class="tab-bar" role="tablist">
+    <button class="tab active" data-tab="chat"
+            role="tab" aria-selected="true"
+            onclick="UI.switchTab('chat')">
+      <span class="tab-icon">💬</span>
+      <span class="tab-label">CHAT</span>
+    </button>
+    <button class="tab" data-tab="controls"
+            role="tab" aria-selected="false"
+            onclick="UI.switchTab('controls')">
+      <span class="tab-icon">⊞</span>
+      <span class="tab-label">CONTROLS</span>
+    </button>
+  </nav>
+
+  <!-- ╔══════════ CHAT PANEL ══════════╗ -->
+  <section class="tab-panel" id="panel-chat" role="tabpanel">
+    <div class="messages" id="messages"></div>
+  </section>
+
+  <!-- ╔══════════ CONTROLS PANEL ══════════╗
+       Cards rendered dynamically by UI.renderControls()
+       Order: Lights → Neons → AC → Curtains → Projector → TV  -->
+  <section class="tab-panel hidden" id="panel-controls" role="tabpanel">
+    <div id="controlsContainer" class="controls-scroll"></div>
+    <div class="scenes-section">
+      <p class="scenes-label">QUICK SCENES</p>
+      <div class="scenes-row">
+        <button class="scene-chip" onclick="App.sendMessage('Set chill mode',false)">🌊 Chill</button>
+        <button class="scene-chip" onclick="App.sendMessage('Good morning Rose',false)">🌅 Morning</button>
+        <button class="scene-chip" onclick="App.sendMessage('Movie time',false)">🎬 Movie</button>
+        <button class="scene-chip" onclick="App.sendMessage('Set sleep mode',false)">🌙 Sleep</button>
+        <button class="scene-chip" onclick="App.sendMessage('Party mode',false)">🎉 Party</button>
+        <button class="scene-chip" onclick="App.sendMessage('Study mode',false)">📚 Study</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ╔══════════ INPUT BAR ══════════╗ -->
+  <footer class="input-bar">
+
+    <!-- Recording state banner (hidden by default) -->
+    <div class="recording-banner hidden" id="recordingBanner">
+      <div class="rec-dot"></div>
+      <div class="waveform">
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+      <span class="rec-label">Listening…</span>
+      <button class="rec-cancel" onclick="VoiceEngine.cancel()">✕</button>
+    </div>
+
+    <div class="input-row">
+
+      <!-- Voice mic button — tap to start / tap again to send -->
+      <button class="mic-btn" id="micBtn"
+              onclick="VoiceEngine.toggle()" title="Voice message">
+        <svg class="mic-svg" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="12" rx="3"/>
+          <path d="M5 10a7 7 0 0 0 14 0"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+          <line x1="8"  y1="22" x2="16" y2="22"/>
+        </svg>
+      </button>
+
+      <!-- Text input + send -->
+      <div class="input-wrap" id="inputWrap">
+        <input type="text" id="userInput" class="input-field"
+               placeholder="Ask Rose anything…"
+               autocomplete="off" autocorrect="off" spellcheck="false"/>
+        <button class="send-btn" id="sendBtn"
+                onclick="App.sendMessage(null,false)" title="Send">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.5"
+               stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+
+    <p class="input-hint">Local AI · cloud only for hard questions</p>
+  </footer>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>

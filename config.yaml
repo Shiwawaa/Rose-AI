@@ -1,0 +1,69 @@
+# ───────────────────────────────────────────────────────────
+#  ROSE configuration — edit freely. Missing keys use defaults.
+# ───────────────────────────────────────────────────────────
+user_name: Andy            # how Rose addresses you
+timezone_city: Yaoundé     # default city for weather
+
+brain:
+  local:
+    url: http://localhost:11434
+    model: "qwen2.5-3b-abliterated:latest"   # check with: ollama list
+    num_ctx: 8192
+    timeout_s: 120
+  cloud:
+    enabled: true                  # needs ANTHROPIC_API_KEY in your environment
+    model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    escalate_min_chars: 350        # long/complex requests go to the cloud brain
+    escalate_keywords: ["analyze", "analyse", "write a script", "write code",
+                        "debug", "architecture", "step by step", "plan my", "think hard"]
+  local_only: false                # true = never send anything to the cloud (tray toggle too)
+
+voice:
+  enabled: true
+  wake_regex: '\b(hey|hay|hi|ok|okay|yo)[ ,.!]+(rose|rows|roz|rosa|ross|rosie)\b'
+  followup_s: 8                    # after Rose speaks, you can answer without saying the wake phrase
+  stt_model: base.en               # base.en = English, fast. Use "base" or "small" for French/multilingual
+  stt_language: en                 # "fr" for French, or null for auto-detect (needs a multilingual model)
+  stt_compute: int8
+  tts_backend: sapi                # sapi (Windows built-in) | piper (better voice) | none
+  tts_voice_hint: "Zira"           # substring of an installed Windows voice name (e.g. Zira, Hazel, Hortense)
+  tts_rate: 1                      # SAPI rate -10..10
+  piper_exe: piper                 # path to piper.exe if using piper
+  piper_model: ""                  # path to a .onnx voice if using piper
+  speak_chat_replies: true         # also speak replies to messages typed in the dashboard
+  min_rms: 350                     # mic sensitivity floor; lower = more sensitive
+  mic_device: null                 # null = default mic, or a device index/name
+
+security:
+  default_level: 1                 # 0 SAFE · 1 APPS · 2 CODE · 3 FULL
+  full_control_minutes: 30         # FULL control auto-expires; set 0 for no expiry
+  allowed_roots:                   # folders Rose may read/write/search at levels 1-2
+    - 'C:\Users\andym\Documents\Projects'
+  l2_command_allowlist: ["git", "pytest", "dir", "ls", "type", "cat", "echo", "ollama", "where", "whoami"]
+  command_timeout_s: 60
+
+system:
+  shell: powershell                # powershell | cmd | wsl (shell used by run_command when not specified)
+  wsl_distro: archlinux
+  opencode_cmd: "opencode run"     # executed inside WSL: <cmd> "<task>"
+  default_project: 'C:\Users\andym\Documents\Projects\Amg'
+  apps:                            # spoken name → what to launch
+    "vs code": code
+    "code": code
+    "browser": msedge
+    "chrome": chrome
+    "edge": msedge
+    "notepad": notepad
+    "calculator": calc
+    "terminal": wt
+    "powershell": powershell
+    "explorer": explorer
+    "files": explorer
+    "spotify": spotify
+    "vmware": vmware
+    "settings": "ms-settings:"
+
+server:
+  host: 127.0.0.1
+  port: 8765

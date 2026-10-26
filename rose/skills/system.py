@@ -1,0 +1,230 @@
+"""PC skills: open apps/URLs, find/read/write files, run commands, hand coding to OpenCode."""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import re
+import shlex
+import subprocess
+import sys
+import threading
+import webbrowser
+from pathlib import Path, PureWindowsPath
+
+from ..permissions import command_allowed_l2, is_destructive
+from . import Ctx, Result, skill
+
+IS_WIN = sys.platform.startswith("win")
+_SAFE_APP = re.compile(r"^[\w .\-+:]+$")
+
+
+# ── helpers ────────────────────────────────────────────────────
+def _roots(ctx: Ctx) -> list[Path]:
+    return [Path(r) for r in ctx.cfg["security"]["allowed_roots"] if r]
+
+
+def _inside_roots(path: Path, ctx: Ctx) -> bool:
+    try:
+        rp = path.resolve()
+    except OSError:
+        return False
+    for r in _roots(ctx):
+        try:
+            rp.relative_to(r.resolve())
+            return True
+        except ValueError:
+            continue
+    return False
+
+
+def win_to_wsl(p: str) -> str:
+    """C:\\Users\\x → /mnt/c/Users/x"""
+    m = re.match(r"^([A-Za-z]):[\\/](.*)$", p)
+    if not m:
+        return p.replace("\\", "/")
+    return f"/mnt/{m.group(1).lower()}/" + m.group(2).replace("\\", "/")
+
+
+def _truncate(s: str, n: int = 3000) -> str:
+    s = s.strip()
+    return s if len(s) <= n else s[:n] + f"\n…[truncated {len(s) - n} chars]"
+
+
+def _open_target(target: str):
+    if IS_WIN:
+        os.startfile(target)  # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", target])
+    else:
+        subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ── skills ─────────────────────────────────────────────────────
+@skill("get_time", "Current date and time.", 0)
+def get_time(args, ctx: Ctx) -> Result:
+    now = dt.datetime.now()
+    return Result(now.strftime("It's %I:%M %p on %A, %d %B %Y."))
+
+
+@skill("stop_speaking", "Stop talking immediately.", 0)
+def stop_speaking(args, ctx: Ctx) -> Result:
+    ctx.stop_speaking()
+    return Result("")
+
+
+@skill("open_app", "Launch an application by its spoken name.", 1, {"name": "app name, e.g. 'vs code'"})
+def open_app(args, ctx: Ctx) -> Result:
+    name = str(args.get("name", "")).strip()
+    if not name or not _SAFE_APP.match(name):
+        return Result("I can't launch that name.", ok=False)
+    apps = {k.lower(): v for k, v in ctx.cfg["system"]["apps"].items()}
+    target = apps.get(name.lower(), name)
+    try:
+        if IS_WIN:
+            subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
+        else:
+            subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return Result(f"Opening {name}.")
+    except Exception as e:
+        return Result(f"Couldn't open {name}: {e}", ok=False)
+
+
+@skill("open_url", "Open a web page in the default browser.", 1, {"url": "http(s) URL"})
+def open_url(args, ctx: Ctx) -> Result:
+    url = str(args.get("url", "")).strip()
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    if not re.match(r"^https?://[^\s]+$", url, re.I):
+        return Result("That doesn't look like a web address.", ok=False)
+    webbrowser.open(url)
+    return Result(f"Opening {url}.")
+
+
+@skill("find_files", "Search file names inside the allowed project folders.", 1,
+       {"query": "part of the file name", "folder": "optional sub-folder"})
+def find_files(args, ctx: Ctx) -> Result:
+    q = str(args.get("query", "")).lower().strip()
+    if not q:
+        return Result("What should I look for?", ok=False)
+    roots = _roots(ctx)
+    if args.get("folder"):
+        f = Path(str(args["folder"]))
+        if _inside_roots(f, ctx) or ctx.state.level >= 3:
+            roots = [f]
+    hits: list[str] = []
+    skip = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+    for r in roots:
+        if not r.exists():
+            continue
+        for dirpath, dirs, files in os.walk(r):
+            dirs[:] = [d for d in dirs if d not in skip]
+            for fn in files:
+                if q in fn.lower():
+                    hits.append(str(Path(dirpath) / fn))
+                    if len(hits) >= 15:
+                        break
+            if len(hits) >= 15:
+                break
+    if not hits:
+        return Result(f"No files matching '{q}'.")
+    return Result("Found:\n" + "\n".join(hits), followup=True)
+
+
+@skill("read_file", "Read a text file (first 4000 chars).", 1, {"path": "absolute path"})
+def read_file(args, ctx: Ctx) -> Result:
+    p = Path(str(args.get("path", "")))
+    if ctx.state.level < 3 and not _inside_roots(p, ctx):
+        return Result("That file is outside my allowed folders. Full control would be needed.", ok=False)
+    try:
+        return Result(_truncate(p.read_text(encoding="utf-8", errors="replace"), 4000), followup=True)
+    except Exception as e:
+        return Result(f"Couldn't read it: {e}", ok=False)
+
+
+def _write_confirm(args, ctx: Ctx):
+    p = Path(str(args.get("path", "")))
+    if not _inside_roots(p, ctx):
+        return f"write to {p}, which is outside your project folders"
+    return None
+
+
+@skill("write_file", "Create or overwrite a text file (existing file is backed up as .rose.bak).", 2,
+       {"path": "absolute path", "content": "full file text"}, confirm=_write_confirm)
+def write_file(args, ctx: Ctx) -> Result:
+    p = Path(str(args.get("path", "")))
+    if ctx.state.level < 3 and not _inside_roots(p, ctx):
+        return Result("Outside my allowed folders — that needs full control.", ok=False)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if p.exists():
+            p.with_suffix(p.suffix + ".rose.bak").write_bytes(p.read_bytes())
+        p.write_text(str(args.get("content", "")), encoding="utf-8")
+        return Result(f"Wrote {p.name}.")
+    except Exception as e:
+        return Result(f"Couldn't write it: {e}", ok=False)
+
+
+def _cmd_confirm(args, ctx: Ctx):
+    c = str(args.get("command", ""))
+    return f"run: {c}" if is_destructive(c) else None
+
+
+def build_shell_argv(shell: str, command: str, cfg: dict) -> list[str]:
+    shell = (shell or cfg["system"]["shell"]).lower()
+    if shell == "wsl":
+        return ["wsl", "-d", cfg["system"]["wsl_distro"], "--", "bash", "-lc", command]
+    if shell == "cmd":
+        return ["cmd", "/c", command]
+    if IS_WIN:
+        return ["powershell", "-NoProfile", "-NonInteractive", "-Command", command]
+    return ["bash", "-lc", command]  # non-Windows (testing)
+
+
+@skill("run_command", "Run a terminal command and return its output.", 2,
+       {"command": "the command", "shell": "powershell | cmd | wsl (optional)", "cwd": "optional folder"},
+       confirm=_cmd_confirm)
+def run_command(args, ctx: Ctx) -> Result:
+    cmd = str(args.get("command", "")).strip()
+    if not cmd:
+        return Result("What command?", ok=False)
+    level = ctx.state.level
+    if level < 3 and not command_allowed_l2(cmd, ctx.cfg["security"]["l2_command_allowlist"]):
+        return Result("That command isn't on my safe list. It needs full control.", ok=False)
+    cwd = args.get("cwd") or ctx.cfg["system"]["default_project"] or None
+    if cwd and not Path(cwd).exists():
+        cwd = None
+    argv = build_shell_argv(str(args.get("shell", "")), cmd, ctx.cfg)
+    try:
+        cp = subprocess.run(argv, capture_output=True, text=True, cwd=cwd,
+                            timeout=int(ctx.cfg["security"]["command_timeout_s"]))
+        out = (cp.stdout or "") + (("\n" + cp.stderr) if cp.stderr else "")
+        return Result(f"exit {cp.returncode}\n{_truncate(out)}", followup=True, ok=cp.returncode == 0)
+    except subprocess.TimeoutExpired:
+        return Result("The command timed out.", ok=False)
+    except Exception as e:
+        return Result(f"Couldn't run it: {e}", ok=False)
+
+
+@skill("opencode_task", "Hand ONE small, explicit coding task to OpenCode (runs in WSL, in the background).", 2,
+       {"task": "exact instruction with file paths and success check", "project": "optional project folder (Windows path)"})
+def opencode_task(args, ctx: Ctx) -> Result:
+    task = str(args.get("task", "")).strip()
+    if not task:
+        return Result("What should OpenCode do?", ok=False)
+    project = str(args.get("project") or ctx.cfg["system"]["default_project"] or "")
+    if project and ctx.state.level < 3 and not _inside_roots(Path(project), ctx):
+        return Result("That project is outside my allowed folders.", ok=False)
+    wsl_dir = win_to_wsl(project) if project else "~"
+    inner = f"cd {shlex.quote(wsl_dir)} && {ctx.cfg['system']['opencode_cmd']} {shlex.quote(task)}"
+    argv = ["wsl", "-d", ctx.cfg["system"]["wsl_distro"], "--", "bash", "-lc", inner]
+
+    def work():
+        try:
+            cp = subprocess.run(argv, capture_output=True, text=True, timeout=900)
+            tail = _truncate((cp.stdout or cp.stderr or "").strip(), 600)
+            ctx.notify(f"OpenCode finished (exit {cp.returncode}). {tail}")
+        except Exception as e:
+            ctx.notify(f"OpenCode failed: {e}")
+
+    threading.Thread(target=work, daemon=True, name="opencode").start()
+    return Result("OpenCode is on it. I'll tell you when it's done.")
