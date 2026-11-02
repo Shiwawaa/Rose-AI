@@ -1,6 +1,6 @@
 # ROSE — your Jarvis
 
-Rose now runs **in the background on your PC**, not inside a browser tab.
+Rose now runs **in the background of my  PC**, not inside a browser tab.
 
 - Say **"Hey Rose, open VS Code"** from anywhere in the room. Rose answers out loud.
 - After she speaks you have ~8 s to answer **without** repeating the wake phrase (normal conversation).
@@ -15,7 +15,7 @@ Rose now runs **in the background on your PC**, not inside a browser tab.
 Use **Python 3.12** (3.14 breaks the audio/AI dependencies you hit before). Check with `py -3.12 --version`.
 
 ```powershell
-cd C:\Users\andym\Documents\Projects\rose-jarvis
+cd C:\Users\andym\Documents\Projects\rose-jarvis // open the folder part where ur rose folder is located before proceeding with the next commands
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
