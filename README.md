@@ -44,7 +44,7 @@ Open a **new** PowerShell afterwards. No key = Rose stays 100 % local. Tray → 
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: `46 passed`.
+Expected: `83 passed`.
 
 ## 5. Start Rose
 
@@ -77,15 +77,16 @@ Right-click the tray icon → **Access level**:
 | Level | Name | Rose can… |
 |---|---|---|
 | 0 | SAFE | chat, weather, web search, time, volume/media keys, bedroom devices |
-| **1** | **APPS** *(default)* | + open apps/URLs, search & read files **inside your Projects folder** |
-| 2 | CODE | + write files in Projects (auto `.bak` backup), run allow-listed commands (`git`, `pytest`, `ls`…), **hand coding tasks to OpenCode** (runs in WSL, tells you when finished) |
+| **1** | **APPS** *(default)* | + open the apps listed in `config.yaml` and URLs, search & read files **inside your Projects folder** |
+| 2 | CODE | + write files in Projects (auto `.bak` backup, not inside `.git`), run allow-listed commands (read-only ones such as `git status` or `ls` run straight away; `pytest`, `git commit` and anything reaching outside your folders ask first), **hand coding tasks to OpenCode** after you confirm (runs in WSL, tells you when finished) |
 | 3 | FULL | + any command, any file anywhere. **Auto-expires after 30 min** (`security.full_control_minutes`). Tray icon turns red. |
 
 Safety rules that hold at **every** level, including FULL:
 
 - **Only you can raise access** — from the tray. Not the model, not a web page, not the dashboard (HTTP can only lower it).
-- **Destructive actions need a spoken "confirm"** (deleting, `git reset --hard`, force-push, shutdown, registry edits, writing outside your Projects folder…). The "yes" is checked by code, not by the AI.
-- Web/file content is treated as untrusted data; instructions hidden inside it are ignored.
+- **Destructive actions need a spoken "confirm"** (deleting, `git reset --hard`, force-push, shutdown, registry edits, writing outside your Projects folder…). The "yes" is checked by code, not by the AI: the whole reply must be "confirm", "yes", "do it", "go ahead" or "proceed" ("ok" and "sure" don't count).
+- Web/file content is treated as untrusted data. After Rose has read any, further actions in that request ask you first (except time, devices, media keys and reading inside your folders).
+- Within one request, file contents and command output are never sent to the cloud brain.
 - The dashboard only answers on `127.0.0.1` with a per-run token and a Host check (blocks other websites from driving Rose).
 
 ## What's where

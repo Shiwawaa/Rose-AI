@@ -11,7 +11,7 @@ import threading
 import webbrowser
 from pathlib import Path, PureWindowsPath
 
-from ..permissions import command_allowed_l2, is_destructive
+from ..permissions import command_allowed_l2, is_destructive, is_read_only
 from . import Ctx, Result, skill
 
 IS_WIN = sys.platform.startswith("win")
@@ -78,7 +78,9 @@ def open_app(args, ctx: Ctx) -> Result:
     if not name or not _SAFE_APP.match(name):
         return Result("I can't launch that name.", ok=False)
     apps = {k.lower(): v for k, v in ctx.cfg["system"]["apps"].items()}
-    target = apps.get(name.lower(), name)
+    target = apps.get(name.lower())
+    if not target:
+        return Result(f"{name} isn't in my app list. Add it to config.yaml first.", ok=False)
     try:
         if IS_WIN:
             subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
@@ -127,7 +129,7 @@ def find_files(args, ctx: Ctx) -> Result:
                 break
     if not hits:
         return Result(f"No files matching '{q}'.")
-    return Result("Found:\n" + "\n".join(hits), followup=True)
+    return Result("Found:\n" + "\n".join(hits), followup=True, private=True)
 
 
 @skill("read_file", "Read a text file (first 4000 chars).", 1, {"path": "absolute path"})
@@ -136,9 +138,14 @@ def read_file(args, ctx: Ctx) -> Result:
     if ctx.state.level < 3 and not _inside_roots(p, ctx):
         return Result("That file is outside my allowed folders. Full control would be needed.", ok=False)
     try:
-        return Result(_truncate(p.read_text(encoding="utf-8", errors="replace"), 4000), followup=True)
+        return Result(_truncate(p.read_text(encoding="utf-8", errors="replace"), 4000), followup=True, private=True)
     except Exception as e:
         return Result(f"Couldn't read it: {e}", ok=False)
+
+
+def _in_git_dir(path: Path) -> bool:
+    """Git config and hooks can make a harmless-looking git command run programs."""
+    return any(part.rstrip(". ").lower() == ".git" for part in path.resolve().parts)
 
 
 def _write_confirm(args, ctx: Ctx):
@@ -154,6 +161,8 @@ def write_file(args, ctx: Ctx) -> Result:
     p = Path(str(args.get("path", "")))
     if ctx.state.level < 3 and not _inside_roots(p, ctx):
         return Result("Outside my allowed folders — that needs full control.", ok=False)
+    if ctx.state.level < 3 and _in_git_dir(p):
+        return Result("Writing inside a .git folder needs full control.", ok=False)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         if p.exists():
@@ -164,9 +173,23 @@ def write_file(args, ctx: Ctx) -> Result:
         return Result(f"Couldn't write it: {e}", ok=False)
 
 
+def _command_cwd(args, ctx: Ctx) -> str | None:
+    cwd = args.get("cwd") or ctx.cfg["system"]["default_project"] or None
+    return str(cwd) if cwd and Path(str(cwd)).exists() else None
+
+
 def _cmd_confirm(args, ctx: Ctx):
-    c = str(args.get("command", ""))
-    return f"run: {c}" if is_destructive(c) else None
+    c = str(args.get("command", "")).strip()
+    if is_destructive(c):
+        return f"run: {c}"
+    allow = ctx.cfg["security"]["l2_command_allowlist"]
+    if ctx.state.level >= 3 or not command_allowed_l2(c, allow):
+        return None  # FULL runs it; below FULL an unlisted command is refused by the skill
+    cwd = Path(_command_cwd(args, ctx) or ".")
+    shell = str(args.get("shell") or ctx.cfg["system"]["shell"]).lower()
+    if _inside_roots(cwd, ctx) and is_read_only(c, shell, lambda a: _inside_roots(cwd / a, ctx)):
+        return None
+    return f"run: {c}"
 
 
 def build_shell_argv(shell: str, command: str, cfg: dict) -> list[str]:
@@ -190,15 +213,13 @@ def run_command(args, ctx: Ctx) -> Result:
     level = ctx.state.level
     if level < 3 and not command_allowed_l2(cmd, ctx.cfg["security"]["l2_command_allowlist"]):
         return Result("That command isn't on my safe list. It needs full control.", ok=False)
-    cwd = args.get("cwd") or ctx.cfg["system"]["default_project"] or None
-    if cwd and not Path(cwd).exists():
-        cwd = None
+    cwd = _command_cwd(args, ctx)
     argv = build_shell_argv(str(args.get("shell", "")), cmd, ctx.cfg)
     try:
         cp = subprocess.run(argv, capture_output=True, text=True, cwd=cwd,
                             timeout=int(ctx.cfg["security"]["command_timeout_s"]))
         out = (cp.stdout or "") + (("\n" + cp.stderr) if cp.stderr else "")
-        return Result(f"exit {cp.returncode}\n{_truncate(out)}", followup=True, ok=cp.returncode == 0)
+        return Result(f"exit {cp.returncode}\n{_truncate(out)}", followup=True, private=True, ok=cp.returncode == 0)
     except subprocess.TimeoutExpired:
         return Result("The command timed out.", ok=False)
     except Exception as e:
@@ -206,7 +227,8 @@ def run_command(args, ctx: Ctx) -> Result:
 
 
 @skill("opencode_task", "Hand ONE small, explicit coding task to OpenCode (runs in WSL, in the background).", 2,
-       {"task": "exact instruction with file paths and success check", "project": "optional project folder (Windows path)"})
+       {"task": "exact instruction with file paths and success check", "project": "optional project folder (Windows path)"},
+       confirm=lambda args, ctx: f"hand this to OpenCode: {str(args.get('task', ''))[:200]}")
 def opencode_task(args, ctx: Ctx) -> Result:
     task = str(args.get("task", "")).strip()
     if not task:

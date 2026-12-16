@@ -24,6 +24,7 @@ class Result:
     followup: bool = False     # True → the brain should read `text` and answer (search, file contents…)
     ok: bool = True
     confirm: str | None = None # set by the executor when the action needs a spoken yes
+    private: bool = False      # local file/command output: never send it to the cloud
 
 
 @dataclass

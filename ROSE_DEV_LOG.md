@@ -145,6 +145,12 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-16 — Safety fixes
+- **Files modified:** `rose/core.py`, `rose/permissions.py`, `rose/brain.py`, `rose/state.py`, `rose/skills/system.py`, `rose/skills/__init__.py`, `tests/test_rose.py`, `README.md`.
+- **What changed:** confirmation must match a whole phrase; below FULL only clearly read-only commands run unasked (OpenCode always asks, `.git` writes refused); actions planned after reading tool results need a confirm; `open_app` launches only configured apps; file/command output stays off the cloud within a request; HTTP cannot raise the level at all.
+- **Why:** review found "ok wait, don't" confirmed destructive actions, CODE level could run arbitrary programs, and web/file text could steer actions.
+- **Still open:** earlier replies quoting a file remain in history and can reach the cloud later; confirmation trusts whoever is near the mic; a hand-crafted bare git repo inside Projects could still configure programs for git to run. Windows-only behaviour unverified.
+
 ### 2026-10-19 — Dashboard preview + two UI fixes
 - **Files modified:** `Rose\ui\app.js`, `Rose\ui\index.html`.
 - **What changed:** (1) `UI.addMessage` / `UI.showTyping` now call a new `UI.scrollChatToEnd()` that scrolls `#panel-chat`; previously they scrolled `#messages`, which never overflows. (2) Footer text in `index.html` changed from "Offline AI · Falls back online for real-time info" to "Local AI · cloud only for hard questions".

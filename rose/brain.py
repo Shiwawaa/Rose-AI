@@ -96,17 +96,18 @@ class Brain:
         return len(text) >= int(c["escalate_min_chars"]) or any(k in t for k in c["escalate_keywords"])
 
     # ── public ─────────────────────────────────────────────────
-    def plan(self, messages: list[dict], user_text: str) -> Plan:
+    def plan(self, messages: list[dict], user_text: str, local_only: bool = False) -> Plan:
         from .state import LEVEL_NAMES
         lv = self.state.level
         system = build_system(self.cfg, lv, LEVEL_NAMES[lv])
         msgs = normalize(messages)
-        use_cloud_first = self.cloud_available() and self.wants_cloud(user_text)
+        use_cloud = self.cloud_available() and not local_only
+        use_cloud_first = use_cloud and self.wants_cloud(user_text)
 
         order = ["cloud", "local"] if use_cloud_first else ["local", "cloud"]
         errors = []
         for which in order:
-            if which == "cloud" and not self.cloud_available():
+            if which == "cloud" and not use_cloud:
                 continue
             try:
                 raw = self._cloud(system, msgs) if which == "cloud" else self._local(system, msgs)
@@ -115,6 +116,9 @@ class Brain:
                 return plan
             except Exception as e:  # network, timeout, bad status
                 errors.append(f"{which}: {e}")
+        if local_only:
+            return Plan(spoken="My local brain isn't responding, so I stopped. "
+                               "I didn't send those results to the cloud.", brain="none")
         hint = "Is Ollama running?" if not self.cloud_available() else ""
         return Plan(spoken=f"My brain isn't responding. {hint}".strip(), brain="none")
 

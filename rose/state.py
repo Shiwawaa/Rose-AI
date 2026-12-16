@@ -46,12 +46,16 @@ class State:
             return self._level
 
     def set_level(self, level: int, *, trusted: bool) -> bool:
-        """Raise/lower access. Raising above APPS is only allowed from trusted
-        (native tray) callers, never from HTTP or the model."""
+        """Raise/lower access. Only trusted (native tray) callers can raise it,
+        never HTTP or the model."""
         level = max(0, min(3, int(level)))
         with self.lock:
-            if level > 1 and not trusted:
-                return False
+            if not trusted:
+                current = self.level
+                if level > current:
+                    return False
+                if level == current:
+                    return True  # no-op, so HTTP can't restart the FULL timer
             self._level = level
             if level == 3:
                 mins = int(self.cfg["security"]["full_control_minutes"])
