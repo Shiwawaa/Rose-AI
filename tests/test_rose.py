@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from rose import config as cfgmod
 from rose import fastpath
-from rose.brain import Brain, Plan, normalize, parse_plan
+from rose.brain import Brain, Plan, build_system, normalize, parse_plan
 from rose.core import Assistant
 from rose.permissions import command_allowed_l2, is_destructive
 from rose.platform import linux
@@ -388,7 +388,7 @@ def test_unlisted_app_is_refused(env, monkeypatch):
     monkeypatch.setattr("subprocess.Popen", lambda *a, **k: ran.append(a))
     a, *_ = make(env)
     r = a.execute(act("open_app", name="logoff"))
-    assert not r.ok and "config.yaml" in r.text and ran == []
+    assert not r.ok and "system.apps" in r.text and ran == []
 
 
 def test_file_contents_never_reach_cloud(env, monkeypatch):
@@ -502,3 +502,9 @@ def test_gemini_answers_when_local_is_down(env, monkeypatch):
     assert kw["headers"] == {"Authorization": "Bearer secret-key"} and "secret-key" not in url
     b.plan([{"role": "user", "content": "file text"}], "hi", local_only=True)
     assert len(seen) == 1  # private results never go online
+
+
+def test_prompt_lists_configured_apps(env):
+    cfg, *_ = env
+    cfg["system"]["apps"] = {"kitty": "kitty", "libre office": "libreoffice"}
+    assert "kitty, libre office" in build_system(cfg, 1, "APPS")

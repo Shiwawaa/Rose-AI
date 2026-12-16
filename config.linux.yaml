@@ -29,3 +29,6 @@ system:
     "terminal": kitty
     "explorer": dolphin
     "files": dolphin
+    "libreoffice": libreoffice
+    "libre office": libreoffice
+    "office": libreoffice

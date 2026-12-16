@@ -783,3 +783,32 @@ input[type="range"]::-moz-range-thumb {
   .app { border-left:1px solid var(--border); border-right:1px solid var(--border); }
   body { background:#050810; }
 }
+
+
+/* ── 18. Responsive: tablet / half tile ───────────────────────── */
+.msg-bubble { max-width:min(82%, 62ch); }
+
+@media (min-width:600px) {
+  .app { max-width:760px; }
+  .controls-scroll { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:start; }
+}
+
+/* ── 19. Responsive: desktop (chat and controls side by side) ─── */
+@media (min-width:1000px) {
+  .app {
+    max-width:1400px;
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) 420px;
+    grid-template-rows:auto minmax(0, 1fr) auto;
+  }
+  .header         { grid-column:1 / -1; grid-row:1; }
+  .tab-bar        { display:none; }
+  #panel-chat     { grid-column:1; grid-row:2; }
+  .input-bar      { grid-column:1; grid-row:3; }
+  #panel-controls { grid-column:2; grid-row:2 / 4; border-left:1px solid var(--border); }
+  /* both panels stay visible whichever tab was last chosen */
+  .app > .tab-panel.hidden { display:block !important; }
+  .controls-scroll { grid-template-columns:minmax(0, 1fr); }
+}
+
+.slider-section + .swatches { margin-top:6px; }

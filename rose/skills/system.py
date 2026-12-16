@@ -73,7 +73,7 @@ def open_app(args, ctx: Ctx) -> Result:
     apps = {k.lower(): v for k, v in ctx.cfg["system"]["apps"].items()}
     target = apps.get(name.lower())
     if not target:
-        return Result(f"{name} isn't in my app list. Add it to config.yaml first.", ok=False)
+        return Result(f"{name} isn't in my app list. Add it under system.apps in your config first.", ok=False)
     try:
         if IS_WIN:
             subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
