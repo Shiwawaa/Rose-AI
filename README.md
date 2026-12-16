@@ -10,6 +10,21 @@ Rose now runs **in the background of my  PC**, not inside a browser tab.
 
 ---
 
+## Arch Linux
+
+```bash
+sudo pacman -S ollama portaudio playerctl python-gobject libappindicator
+sudo systemctl enable --now ollama
+ollama pull huihui_ai/qwen2.5-abliterate:3b
+
+./start_rose.sh --help            # first run creates .venv and installs requirements
+.venv/bin/python -m piper.download_voices en_US-amy-medium --data-dir data/voices
+./start_rose.sh --open            # add --no-voice to type instead of talk
+```
+
+Linux settings are in `config.linux.yaml`, applied on top of `config.yaml`. The tray menu needs a bar with a tray (waybar's `tray` module).
+The rest of this page describes the Windows install.
+
 ## 1. Install (Windows PowerShell, NOT WSL)
 
 Use **Python 3.12** (3.14 breaks the audio/AI dependencies you hit before). Check with `py -3.12 --version`.
@@ -44,7 +59,7 @@ Open a **new** PowerShell afterwards. No key = Rose stays 100 % local. Tray → 
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: `83 passed`.
+Expected: `90 passed`.
 
 ## 5. Start Rose
 
@@ -106,6 +121,6 @@ Add a skill = one decorated function in `rose/skills/` (look at `media.py`; ~15 
 
 ## Honest status
 
-- **Tested (83 automated tests; the real server run and headless-browser dashboard check predate the safety fixes):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
+- **Tested (90 automated tests; the real server run and headless-browser dashboard check predate the safety fixes):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
 - **Not testable in my cloud sandbox, so first-run on your PC is the real test:** microphone capture, Whisper accuracy on your voice/room, Windows speech output, the tray icon, launching apps, WSL/OpenCode hand-off. If one misbehaves, send me the console output and I'll fix it.
 - "Hey Rose" is detected by transcribing speech (works with any phrase, no training, but uses some CPU while people talk). A trained openWakeWord model would be lighter — a good later upgrade.

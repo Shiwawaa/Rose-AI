@@ -145,6 +145,12 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-16 — Stage 1: Rose on Arch Linux
+- **Files:** new `rose/platform/`, `config.linux.yaml`, `start_rose.sh`; changed `rose/config.py`, `rose/permissions.py`, `rose/skills/media.py`, `rose/skills/system.py`, `rose/voice/tts.py`, `requirements.txt`, `.gitignore`, `tests/test_rose.py`, `README.md`.
+- **What changed:** OS-specific code moved into `rose/platform/`; Piper voice, `playerctl`/`wpctl` media control, bash shell; Linux config overlay; bash backslashes and `echo` globs now need a confirm.
+- **Why:** user wants Rose on Arch, Windows and phone. This replaces the "Windows first" decision in §7. Roadmap: Linux → memory and session notes → coding help and music → proactive behaviour → phone → room devices.
+- **Verified on Arch:** 90 tests, Piper playback without errors, Whisper on synthesised "Hey Rose", dashboard fast path. **Not yet:** Ollama reply, real microphone, tray menu clicks, Windows after the refactor.
+
 ### 2026-12-16 — Safety fixes
 - **Files modified:** `rose/core.py`, `rose/permissions.py`, `rose/brain.py`, `rose/state.py`, `rose/skills/system.py`, `rose/skills/__init__.py`, `tests/test_rose.py`, `README.md`.
 - **What changed:** confirmation must match a whole phrase; below FULL only clearly read-only commands run unasked (OpenCode always asks, `.git` writes refused); actions planned after reading tool results need a confirm; `open_app` launches only configured apps; file/command output stays off the cloud within a request; HTTP cannot raise the level at all.
