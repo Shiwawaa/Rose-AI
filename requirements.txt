@@ -8,5 +8,6 @@ ddgs>=9
 pystray>=0.19
 pillow>=10
 sounddevice>=0.4.6
+piper-tts; sys_platform == "linux"
 faster-whisper>=1.0
 pytest>=8

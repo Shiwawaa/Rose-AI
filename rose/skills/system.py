@@ -11,6 +11,7 @@ import threading
 import webbrowser
 from pathlib import Path, PureWindowsPath
 
+from ..platform import backend
 from ..permissions import command_allowed_l2, is_destructive, is_read_only
 from . import Ctx, Result, skill
 
@@ -35,14 +36,6 @@ def _inside_roots(path: Path, ctx: Ctx) -> bool:
         except ValueError:
             continue
     return False
-
-
-def win_to_wsl(p: str) -> str:
-    """C:\\Users\\x → /mnt/c/Users/x"""
-    m = re.match(r"^([A-Za-z]):[\\/](.*)$", p)
-    if not m:
-        return p.replace("\\", "/")
-    return f"/mnt/{m.group(1).lower()}/" + m.group(2).replace("\\", "/")
 
 
 def _truncate(s: str, n: int = 3000) -> str:
@@ -85,7 +78,8 @@ def open_app(args, ctx: Ctx) -> Result:
         if IS_WIN:
             subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
         else:
-            subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)  # the app outlives Rose
         return Result(f"Opening {name}.")
     except Exception as e:
         return Result(f"Couldn't open {name}: {e}", ok=False)
@@ -186,25 +180,20 @@ def _cmd_confirm(args, ctx: Ctx):
     if ctx.state.level >= 3 or not command_allowed_l2(c, allow):
         return None  # FULL runs it; below FULL an unlisted command is refused by the skill
     cwd = Path(_command_cwd(args, ctx) or ".")
-    shell = str(args.get("shell") or ctx.cfg["system"]["shell"]).lower()
-    if _inside_roots(cwd, ctx) and is_read_only(c, shell, lambda a: _inside_roots(cwd / a, ctx)):
+    if _inside_roots(cwd, ctx) and is_read_only(c, _shell(args, ctx), lambda a: _inside_roots(cwd / a, ctx)):
         return None
     return f"run: {c}"
 
 
-def build_shell_argv(shell: str, command: str, cfg: dict) -> list[str]:
-    shell = (shell or cfg["system"]["shell"]).lower()
-    if shell == "wsl":
-        return ["wsl", "-d", cfg["system"]["wsl_distro"], "--", "bash", "-lc", command]
-    if shell == "cmd":
-        return ["cmd", "/c", command]
-    if IS_WIN:
-        return ["powershell", "-NoProfile", "-NonInteractive", "-Command", command]
-    return ["bash", "-lc", command]  # non-Windows (testing)
+def _shell(args, ctx: Ctx) -> str:
+    """The shell that will really run the command (always bash outside Windows)."""
+    if not IS_WIN:
+        return "bash"
+    return str(args.get("shell") or ctx.cfg["system"]["shell"]).lower()
 
 
 @skill("run_command", "Run a terminal command and return its output.", 2,
-       {"command": "the command", "shell": "powershell | cmd | wsl (optional)", "cwd": "optional folder"},
+       {"command": "the command", "shell": "Windows only: powershell | cmd | wsl (optional)", "cwd": "optional folder"},
        confirm=_cmd_confirm)
 def run_command(args, ctx: Ctx) -> Result:
     cmd = str(args.get("command", "")).strip()
@@ -214,7 +203,7 @@ def run_command(args, ctx: Ctx) -> Result:
     if level < 3 and not command_allowed_l2(cmd, ctx.cfg["security"]["l2_command_allowlist"]):
         return Result("That command isn't on my safe list. It needs full control.", ok=False)
     cwd = _command_cwd(args, ctx)
-    argv = build_shell_argv(str(args.get("shell", "")), cmd, ctx.cfg)
+    argv = backend.shell_argv(_shell(args, ctx), cmd, ctx.cfg)
     try:
         cp = subprocess.run(argv, capture_output=True, text=True, cwd=cwd,
                             timeout=int(ctx.cfg["security"]["command_timeout_s"]))
@@ -226,8 +215,8 @@ def run_command(args, ctx: Ctx) -> Result:
         return Result(f"Couldn't run it: {e}", ok=False)
 
 
-@skill("opencode_task", "Hand ONE small, explicit coding task to OpenCode (runs in WSL, in the background).", 2,
-       {"task": "exact instruction with file paths and success check", "project": "optional project folder (Windows path)"},
+@skill("opencode_task", "Hand ONE small, explicit coding task to OpenCode (runs in the background).", 2,
+       {"task": "exact instruction with file paths and success check", "project": "optional project folder"},
        confirm=lambda args, ctx: f"hand this to OpenCode: {str(args.get('task', ''))[:200]}")
 def opencode_task(args, ctx: Ctx) -> Result:
     task = str(args.get("task", "")).strip()
@@ -236,9 +225,9 @@ def opencode_task(args, ctx: Ctx) -> Result:
     project = str(args.get("project") or ctx.cfg["system"]["default_project"] or "")
     if project and ctx.state.level < 3 and not _inside_roots(Path(project), ctx):
         return Result("That project is outside my allowed folders.", ok=False)
-    wsl_dir = win_to_wsl(project) if project else "~"
-    inner = f"cd {shlex.quote(wsl_dir)} && {ctx.cfg['system']['opencode_cmd']} {shlex.quote(task)}"
-    argv = ["wsl", "-d", ctx.cfg["system"]["wsl_distro"], "--", "bash", "-lc", inner]
+    folder = shlex.quote(backend.agent_dir(project)) if project else "~"
+    inner = f"cd {folder} && {ctx.cfg['system']['opencode_cmd']} {shlex.quote(task)}"
+    argv = backend.agent_argv(inner, ctx.cfg)
 
     def work():
         try:

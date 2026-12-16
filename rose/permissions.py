@@ -63,7 +63,7 @@ def is_read_only(command: str, shell: str, path_ok) -> bool:
     name, args = words[0].lower(), words[1:]   # a bare name only: ./git could be anything
     if shell == "cmd" and name not in {"dir", "type", "echo"}:
         return False                            # cmd runs a same-named file from the folder first
-    if shell == "wsl" and "\\" in command:
+    if shell in {"bash", "wsl"} and "\\" in command:
         return False                            # bash reads backslashes as escapes
 
     def paths_ok(items, flags):
@@ -79,7 +79,9 @@ def is_read_only(command: str, shell: str, path_ok) -> bool:
                 return False
         return True
 
-    if name in {"echo", "whoami"}:
+    if name == "echo":
+        return not any(c in command for c in "*?[")  # a glob would list files anywhere
+    if name == "whoami":
         return True
     if name == "where":
         return not any("\\" in a or "/" in a for a in args)

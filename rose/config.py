@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import os
+import sys
 from pathlib import Path
 
 import yaml
@@ -66,9 +68,32 @@ def _merge(base: dict, over: dict) -> dict:
     return out
 
 
+def _read(p: Path) -> dict:
+    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}) if p.exists() else {}
+
+
+def _expand(cfg: dict) -> dict:
+    """Allow ~ in folders, and paths to Piper relative to the project."""
+    home = os.path.expanduser
+    sec, system, voice = cfg["security"], cfg["system"], cfg["voice"]
+    sec["allowed_roots"] = [home(r) for r in sec["allowed_roots"]]
+    system["default_project"] = home(system["default_project"])
+    for key in ("piper_exe", "piper_model"):
+        value = home(voice[key])
+        if "/" in value and not os.path.isabs(value):
+            value = str(ROOT / value)
+        voice[key] = value
+    return cfg
+
+
 def load(path: str | Path | None = None) -> dict:
-    p = Path(path) if path else ROOT / "config.yaml"
-    user = {}
-    if p.exists():
-        user = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-    return _merge(DEFAULTS, user)
+    """Defaults ← config.yaml ← config.linux.yaml (on Linux). An explicit path is used alone."""
+    if path:
+        return _expand(_merge(DEFAULTS, _read(Path(path))))
+    user = _read(ROOT / "config.yaml")
+    if sys.platform.startswith("linux"):
+        over = _read(ROOT / "config.linux.yaml")
+        if "apps" in over.get("system", {}):
+            user.get("system", {}).pop("apps", None)  # replace the Windows app list, don't mix
+        user = _merge(user, over)
+    return _expand(_merge(DEFAULTS, user))

@@ -10,10 +10,12 @@ from rose import fastpath
 from rose.brain import Brain, Plan, normalize, parse_plan
 from rose.core import Assistant
 from rose.permissions import command_allowed_l2, is_destructive
+from rose.platform import linux
 from rose.server import create_app
 from rose.skills import REGISTRY
 from rose.state import State
 from rose.voice.segmenter import Segmenter
+from rose.voice.tts import TTS
 from rose.voice.wake import extract_command, is_noise
 
 
@@ -418,3 +420,55 @@ def test_http_cannot_raise_from_safe_or_extend_full(env):
     state.set_level(3, trusted=True)
     until = state.full_until
     assert state.set_level(3, trusted=False) is True and state.full_until == until
+
+
+# ── Linux layer ────────────────────────────────────────────────
+@pytest.mark.parametrize("cmd", [r"cat .\./.\./.bashrc", r"cat \/etc/passwd", "echo /etc/*"])
+def test_bash_escapes_and_globs_ask_first(env, cmd):
+    a, brain, state, tmp = make(env)
+    state.set_level(2, trusted=True)
+    assert a.execute(act("run_command", command=cmd)).confirm
+    assert a.execute(act("run_command", command=cmd, shell="powershell")).confirm  # still bash here
+
+
+def test_linux_media_commands():
+    assert linux.media_argv("playpause", 5) == ["playerctl", "play-pause"]
+    assert linux.media_argv("volume_down", 10)[-1] == "10%-"
+
+
+def test_media_failure_is_reported(env, monkeypatch):
+    monkeypatch.setattr("rose.skills.media.backend.media", lambda action, percent: "Nothing is playing.")
+    a, *_ = make(env)
+    r = a.execute(act("media_control", action="next"))
+    assert not r.ok and r.text == "Nothing is playing."
+
+
+def test_linux_config_overlay(monkeypatch):
+    monkeypatch.setattr("sys.platform", "linux")
+    cfg = cfgmod.load()
+    assert cfg["system"]["apps"]["terminal"] == "kitty" and "notepad" not in cfg["system"]["apps"]
+    assert cfg["voice"]["tts_backend"] == "piper"
+    assert not cfg["security"]["allowed_roots"][0].startswith("~")
+
+
+def test_piper_stop_skips_playback(monkeypatch):
+    played = []
+    tts = TTS({"voice": {"tts_backend": "piper", "piper_exe": "true", "piper_model": "m"}})
+
+    class Proc:
+        returncode = 0
+
+        def __init__(self, *a, **k):
+            pass
+
+        def communicate(self, data):
+            tts.stop()  # "stop" arrives while the voice is still being generated
+            return b"", b""
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr("subprocess.Popen", Proc)
+    monkeypatch.setattr(tts, "_play", played.append)
+    tts.speak("hello")
+    assert played == [] and not tts.speaking

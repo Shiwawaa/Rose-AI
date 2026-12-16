@@ -1,0 +1,27 @@
+# Linux settings, applied on top of config.yaml. The app list here replaces the Windows one.
+brain:
+  local:
+    model: "huihui_ai/qwen2.5-abliterate:3b"
+
+voice:
+  tts_backend: piper
+  piper_exe: .venv/bin/piper
+  piper_model: data/voices/en_US-amy-medium.onnx
+
+security:
+  allowed_roots:
+    - '~/Projects'
+  l2_command_allowlist: ["git", "pytest", "ls", "cat", "echo", "ollama", "whoami"]
+
+system:
+  shell: bash
+  opencode_cmd: "~/.opencode/bin/opencode run"
+  default_project: '~/Projects/Rose'
+  apps:
+    "vs code": code
+    "code": code
+    "browser": firefox
+    "firefox": firefox
+    "terminal": kitty
+    "explorer": dolphin
+    "files": dolphin
