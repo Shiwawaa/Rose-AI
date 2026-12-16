@@ -22,6 +22,15 @@ ollama pull huihui_ai/qwen2.5-abliterate:3b
 ./start_rose.sh --open            # add --no-voice to type instead of talk
 ```
 
+**Free online brain (Gemini).** Create a key at https://aistudio.google.com, then store it outside the project:
+
+```bash
+mkdir -p ~/.config/rose
+read -rsp "Gemini key: " k && printf 'GEMINI_API_KEY=%s\n' "$k" > ~/.config/rose/env && chmod 600 ~/.config/rose/env
+```
+
+Rose uses it when Ollama fails, and first for long or "hard" requests. On the free tier Google may use what is sent to improve its products; tray → **Local only** turns it off.
+
 Linux settings are in `config.linux.yaml`, applied on top of `config.yaml`. The tray menu needs a bar with a tray (waybar's `tray` module).
 The rest of this page describes the Windows install.
 
@@ -59,7 +68,7 @@ Open a **new** PowerShell afterwards. No key = Rose stays 100 % local. Tray → 
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: `90 passed`.
+Expected: `91 passed`.
 
 ## 5. Start Rose
 
@@ -121,6 +130,6 @@ Add a skill = one decorated function in `rose/skills/` (look at `media.py`; ~15 
 
 ## Honest status
 
-- **Tested (90 automated tests; the real server run and headless-browser dashboard check predate the safety fixes):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
+- **Tested (91 automated tests; the real server run and headless-browser dashboard check predate the safety fixes):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
 - **Not testable in my cloud sandbox, so first-run on your PC is the real test:** microphone capture, Whisper accuracy on your voice/room, Windows speech output, the tray icon, launching apps, WSL/OpenCode hand-off. If one misbehaves, send me the console output and I'll fix it.
 - "Hey Rose" is detected by transcribing speech (works with any phrase, no training, but uses some CPU while people talk). A trained openWakeWord model would be lighter — a good later upgrade.

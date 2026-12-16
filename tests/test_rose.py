@@ -472,3 +472,33 @@ def test_piper_stop_skips_playback(monkeypatch):
     monkeypatch.setattr(tts, "_play", played.append)
     tts.speak("hello")
     assert played == [] and not tts.speaking
+
+
+def test_gemini_answers_when_local_is_down(env, monkeypatch):
+    cfg, state, _ = env
+    cfg["brain"]["cloud"].update(enabled=True, provider="gemini", model="m", api_key_env="GEMINI_API_KEY")
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-key")
+    seen = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": '{"spoken": "online", "actions": []}'}}]}
+
+    def post(url, **kw):
+        if "11434" in url:
+            raise RuntimeError("ollama down")
+        seen.append((url, kw))
+        return Reply()
+
+    monkeypatch.setattr("rose.brain.httpx.post", post)
+    b = Brain(cfg, state)
+    p = b.plan([{"role": "user", "content": "hi"}], "hi")
+    assert p.spoken == "online" and p.brain == "cloud"
+    url, kw = seen[0]
+    assert url.startswith("https://generativelanguage.googleapis.com/")
+    assert kw["headers"] == {"Authorization": "Bearer secret-key"} and "secret-key" not in url
+    b.plan([{"role": "user", "content": "file text"}], "hi", local_only=True)
+    assert len(seen) == 1  # private results never go online

@@ -17,6 +17,7 @@ DEFAULTS: dict = {
         "local": {"url": "http://localhost:11434", "model": "qwen2.5:3b", "num_ctx": 8192, "timeout_s": 120},
         "cloud": {
             "enabled": False,
+            "provider": "anthropic",  # anthropic | gemini
             "model": "claude-sonnet-5-5",
             "api_key_env": "ANTHROPIC_API_KEY",
             "escalate_min_chars": 350,

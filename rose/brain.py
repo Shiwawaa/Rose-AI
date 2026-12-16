@@ -1,4 +1,5 @@
-"""Hybrid brain: local Ollama by default, cloud (Anthropic) for hard requests or when local fails."""
+"""Hybrid brain: local Ollama by default, a cloud model (Anthropic or Gemini) for hard requests
+or when local fails."""
 from __future__ import annotations
 
 import json
@@ -116,6 +117,7 @@ class Brain:
                 return plan
             except Exception as e:  # network, timeout, bad status
                 errors.append(f"{which}: {e}")
+                print(f"[rose] {which} brain failed: {e}", flush=True)
         if local_only:
             return Plan(spoken="My local brain isn't responding, so I stopped. "
                                "I didn't send those results to the cloud.", brain="none")
@@ -141,6 +143,8 @@ class Brain:
 
     def _cloud(self, system: str, msgs: list[dict]) -> str:
         c = self.cfg["brain"]["cloud"]
+        if c["provider"] == "gemini":
+            return self._gemini(c, system, msgs)
         r = httpx.post(
             "https://api.anthropic.com/v1/messages",
             headers={
@@ -154,3 +158,17 @@ class Brain:
         r.raise_for_status()
         blocks = [b for b in r.json().get("content", []) if b.get("type") == "text"]
         return blocks[-1]["text"] if blocks else "{}"
+
+    def _gemini(self, c: dict, system: str, msgs: list[dict]) -> str:
+        r = httpx.post(
+            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            headers={"Authorization": f"Bearer {os.environ[c['api_key_env']]}"},
+            json={
+                "model": c["model"],
+                "messages": [{"role": "system", "content": system}] + msgs,
+                "response_format": {"type": "json_object"},
+            },
+            timeout=60,
+        )
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"] or "{}"

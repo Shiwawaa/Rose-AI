@@ -2,6 +2,10 @@
 brain:
   local:
     model: "huihui_ai/qwen2.5-abliterate:3b"
+  cloud:                          # used when Ollama fails, and first for long or "hard" requests
+    provider: gemini              # free tier: Google may use what is sent to improve its products
+    model: gemini-3.5-flash-lite
+    api_key_env: GEMINI_API_KEY
 
 voice:
   tts_backend: piper

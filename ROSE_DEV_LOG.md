@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-16 — Free online brain (Gemini)
+- **Files:** `rose/brain.py`, `rose/config.py`, `config.linux.yaml`, `start_rose.sh`, `tests/test_rose.py`, `README.md`.
+- **What changed:** `brain.cloud.provider` (`anthropic` | `gemini`); Linux uses Gemini's free tier; key read from `~/.config/rose/env`; brain errors are printed to the console.
+- **Why:** user wants a free online fallback while Ollama is not yet installed. File contents and command output still stay local. Not yet verified with a real key.
+
 ### 2026-12-16 — Stage 1: Rose on Arch Linux
 - **Files:** new `rose/platform/`, `config.linux.yaml`, `start_rose.sh`; changed `rose/config.py`, `rose/permissions.py`, `rose/skills/media.py`, `rose/skills/system.py`, `rose/voice/tts.py`, `requirements.txt`, `.gitignore`, `tests/test_rose.py`, `README.md`.
 - **What changed:** OS-specific code moved into `rose/platform/`; Piper voice, `playerctl`/`wpctl` media control, bash shell; Linux config overlay; bash backslashes and `echo` globs now need a confirm.
