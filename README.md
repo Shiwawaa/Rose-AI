@@ -106,6 +106,6 @@ Add a skill = one decorated function in `rose/skills/` (look at `media.py`; ~15 
 
 ## Honest status
 
-- **Tested here (46 automated tests + a real server run + a headless-browser check of the dashboard):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
+- **Tested (83 automated tests; the real server run and headless-browser dashboard check predate the safety fixes):** brain parsing and routing, permission levels, confirmation flow, destructive-command detection, file scoping, server auth/rebinding protection, speech segmentation on synthetic audio, wake-phrase matching.
 - **Not testable in my cloud sandbox, so first-run on your PC is the real test:** microphone capture, Whisper accuracy on your voice/room, Windows speech output, the tray icon, launching apps, WSL/OpenCode hand-off. If one misbehaves, send me the console output and I'll fix it.
 - "Hey Rose" is detected by transcribing speech (works with any phrase, no training, but uses some CPU while people talk). A trained openWakeWord model would be lighter — a good later upgrade.
