@@ -31,7 +31,7 @@ def match(text: str) -> tuple[str, list[dict]] | None:
     m = re.fullmatch(r"(volume|turn it|turn the volume) (up|down)", t)
     if m:
         return "", _a("media_control", action="volume_" + m.group(2))
-    m = re.fullmatch(r"(?:open|launch|start) (.+)", t)
+    m = re.fullmatch(r"(?:open|launch|start|go to) (.+)", t)
     if m:
         target = re.sub(r"^(the|my)\s+", "", m.group(1)).strip()
         if target.endswith((".html", ".htm")) and not target.startswith("http"):

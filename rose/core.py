@@ -10,7 +10,7 @@ from typing import Callable
 from . import fastpath
 from .brain import Brain, Plan
 from .skills import REGISTRY, Ctx, Result, load_all
-from .skills.system import _inside_roots
+from .skills.system import _inside_roots, is_known_name
 from .state import LEVEL_NAMES, State
 
 MAX_STEPS = 3
@@ -117,6 +117,8 @@ class Assistant:
 
         # 2) fast path (no LLM)
         fp = fastpath.match(text)
+        if fp and any(a["skill"] == "open_app" and not is_known_name(a["args"]["name"], self.cfg) for a in fp[1]):
+            fp = None  # not a listed app or site: maybe a website the model knows
         if fp:
             _, actions = fp
             parts = []

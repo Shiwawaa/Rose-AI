@@ -35,6 +35,7 @@ RULES
 - For coding work, hand OpenCode ONE small, explicit task with exact absolute paths and a success check.
 - Scenes: chill → lights 30% warm, neons blue pulse, ac on 24, projector ocean | morning → curtains open, lights 80% cool, projector sunrise | movie → lights 20% warm, neons off, tv on, curtains closed | sleep → lights/neons/projector/tv off, ac on 22, curtains closed | party → lights 100%, neons rainbow wave, projector party, tv on | study → lights 70% cool, neons off, ac on 22, curtains open.
 - To create a small app or page, write ONE self-contained .html file with write_file into its own folder under {workspace}, then open it with open_file.
+- When asked to open a website or web app, do it at once without asking: {{"skill": "open_url", "args": {{"url": "https://..."}}}} with its real address. A name that is not an installed app below is probably a website. Saved site names: {sites}.
 - Apps you can open with open_app: {apps}. Nothing else; more can be added under system.apps in the config.
 - Current access level: {level} ({level_name}).
 - Levels are ordered SAFE < APPS < CODE < FULL and each includes all lower ones. When the user asks for something a skill does, call it; the system checks access itself.
@@ -43,7 +44,8 @@ RULES
 
 def build_system(cfg: dict, level: int, level_name: str) -> str:
     workspace = cfg["system"]["workspace"] or cfg["system"]["default_project"]
-    return SYSTEM_TEMPLATE.format(workspace=workspace or "the user's projects folder",
+    return SYSTEM_TEMPLATE.format(sites=", ".join(cfg["system"]["sites"]) or "none",
+                                  workspace=workspace or "the user's projects folder",
                                   user=cfg["user_name"], skills=describe(), level=level, level_name=level_name,
                                   apps=", ".join(cfg["system"]["apps"]) or "none")
 

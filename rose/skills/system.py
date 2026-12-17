@@ -65,14 +65,26 @@ def stop_speaking(args, ctx: Ctx) -> Result:
     return Result("")
 
 
+def _lookup(table: dict, name: str):
+    return {k.lower(): v for k, v in table.items()}.get(name.strip().lower())
+
+
+def is_known_name(name: str, cfg: dict) -> bool:
+    system = cfg["system"]
+    return bool(_lookup(system["apps"], name) or _lookup(system["sites"], name))
+
+
 @skill("open_app", "Launch an application by its spoken name.", 1, {"name": "app name, e.g. 'vs code'"})
 def open_app(args, ctx: Ctx) -> Result:
     name = str(args.get("name", "")).strip()
     if not name or not _SAFE_APP.match(name):
         return Result("I can't launch that name.", ok=False)
-    apps = {k.lower(): v for k, v in ctx.cfg["system"]["apps"].items()}
-    target = apps.get(name.lower())
+    target = _lookup(ctx.cfg["system"]["apps"], name)
     if not target:
+        site = _lookup(ctx.cfg["system"]["sites"], name)
+        if site:
+            opened = open_url({"url": site}, ctx)
+            return Result(f"Opening {name}.") if opened.ok else opened
         return Result(f"{name} isn't in my app list. Add it under system.apps in your config first.", ok=False)
     try:
         if IS_WIN:

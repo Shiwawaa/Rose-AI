@@ -528,3 +528,22 @@ def test_open_file_scope(env, monkeypatch):
 def test_local_page_is_not_a_url():
     assert fastpath.match("open calculator.html") is None
     assert fastpath.match("open youtube.com")[1][0]["skill"] == "open_url"
+
+
+# ── websites by name ───────────────────────────────────────────
+def test_sites_apps_and_unknown_names(env, monkeypatch):
+    opened, ran = [], []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    monkeypatch.setattr("subprocess.Popen", lambda argv, **k: ran.append(argv))
+    cfg = env[0]
+    cfg["system"]["sites"] = {"GitHub": "https://github.com", "code": "https://example.com"}
+    cfg["system"]["apps"] = {"code": "code"}
+    a, brain, state, tmp = make(env, Plan(actions=[act("open_url", url="https://www.notion.so")]))
+
+    a.handle("go to github")
+    assert opened == ["https://github.com"] and brain.calls == []
+    a.handle("open code")                       # an installed app wins over a site
+    assert len(ran) == 1 and len(opened) == 1
+    a.handle("open notion")                     # unknown: the model picks the address
+    assert len(brain.calls) == 1 and opened[-1] == "https://www.notion.so"
+    assert a.execute(act("open_app", name="github"), tainted=True).confirm

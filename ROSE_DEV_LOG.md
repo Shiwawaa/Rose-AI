@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Open websites by name
+- **Files:** `config.yaml`, `rose/config.py`, `rose/skills/system.py`, `rose/core.py`, `rose/brain.py`, `rose/fastpath.py`, `tests/test_rose.py`, `README.md`.
+- **What changed:** `system.sites` list; unknown names go to the model instead of being refused; "go to X" works.
+- **Why:** "open GitHub" was treated as a desktop app and refused.
+
 ### 2026-12-17 — Create and open small web apps
 - **Files:** `rose/skills/system.py`, `rose/brain.py`, `rose/config.py`, `rose/fastpath.py`, `config.yaml`, `config.linux.yaml`, `tests/test_rose.py`, `README.md`.
 - **What changed:** `open_file` skill for HTML inside allowed folders; `system.workspace` for new apps; build requests go to the online brain first.

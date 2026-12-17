@@ -55,6 +55,7 @@ DEFAULTS: dict = {
         "default_project": "",
         "workspace": "",  # where new apps are written; default_project if empty
         "apps": {},
+        "sites": {},  # spoken name → web address
     },
     "server": {"host": "127.0.0.1", "port": 8765},
 }
