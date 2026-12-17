@@ -26,6 +26,7 @@ class Result:
     ok: bool = True
     confirm: str | None = None # set by the executor when the action needs a spoken yes
     private: bool = False      # local file/command output: never send it to the cloud
+    secret: bool = False       # keep this exchange out of the history the model sees
 
 
 @dataclass
@@ -54,4 +55,4 @@ def describe() -> str:
 
 
 def load_all():
-    from . import home, media, system, web  # noqa: F401  (registers skills on import)
+    from . import home, media, memory, system, web  # noqa: F401  (registers skills on import)

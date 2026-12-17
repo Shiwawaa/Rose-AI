@@ -37,6 +37,8 @@ Rose uses it when Ollama fails, and first for long or "hard" requests. On the fr
 
 **Make small apps.** Raise access to CODE in the tray, then ask "make me a calculator and open it". Rose writes it under `~/Projects/RoseApps` and opens it in your browser.
 
+**Memory.** "Remember that …", "what do you remember?", "forget …". When you stop, say "I'm done, next I need to …"; later "Let's work" (or "let's work on IAI") opens the project in VS Code and reads the note back. It is stored in `data/rose.db` on this computer. Saved facts are sent to the online model when it answers; session notes are not.
+
 **Start at login.** `./install_autostart.sh` sets Rose up as a systemd user service. Logs: `journalctl --user -u rose -f`. Stop for now: `systemctl --user stop rose`. Turn off: `systemctl --user disable rose`. Stop it before running `./start_rose.sh` by hand, since both use port 8765.
 
 Linux settings are in `config.linux.yaml`, applied on top of `config.yaml`. The tray menu needs a bar with a tray (waybar's `tray` module).
@@ -76,7 +78,7 @@ Open a **new** PowerShell afterwards. No key = Rose stays 100 % local. Tray → 
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: `91 passed`.
+Expected: `131 passed`.
 
 ## 5. Start Rose
 

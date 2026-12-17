@@ -1,4 +1,5 @@
 import json
+import subprocess
 import time
 
 import numpy as np
@@ -8,13 +9,14 @@ from fastapi.testclient import TestClient
 from rose import config as cfgmod
 from rose import fastpath
 from rose.apps import App, find
-from rose.brain import Brain, Plan, normalize, parse_plan, safe_site
+from rose.brain import Brain, Plan, build_system, normalize, parse_plan, safe_site
 from rose.core import Assistant
 from rose.player import Player, player
 from rose.permissions import command_allowed_l2, is_destructive
 from rose.platform import backend, linux
 from rose.server import create_app
 from rose.skills import REGISTRY
+from rose.skills.memory import _git_summary
 from rose.state import State
 from rose.voice.segmenter import Segmenter
 from rose.voice.tts import TTS
@@ -54,6 +56,7 @@ def env(tmp_path):
     cfg = cfgmod.load("/nonexistent.yaml")
     cfg["security"]["allowed_roots"] = [str(tmp_path)]
     cfg["system"]["default_project"] = str(tmp_path)
+    cfg["memory"]["path"] = str(tmp_path / "memory.db")  # never the real memory
     state = State(cfg)
     return cfg, state, tmp_path
 
@@ -690,4 +693,62 @@ def test_gemini_retries_a_busy_server_once(env, monkeypatch, statuses, calls):
         with pytest.raises(RuntimeError):
             b._cloud("s", [])
     assert len(seen) == calls
+
+
+# ── memory ─────────────────────────────────────────────────────
+def test_facts_survive_a_restart_and_reach_the_prompt(env):
+    a, *_ = make(env)
+    assert "Friday" in a.handle("Remember that my exam is on Friday.")["spoken"]
+    again, *_ = make(env)
+    assert again.handle("what do you remember?")["spoken"] == "I remember: my exam is on Friday."
+    assert "- my exam is on Friday" in build_system(env[0], 1, "APPS")
+    assert again.handle("forget my exam")["spoken"].startswith("Forgotten")
+    assert "haven't saved" in again.handle("what do you remember")["spoken"]
+
+
+def test_forgetting_several_asks_first(env):
+    a, *_ = make(env)
+    a.handle("remember my exam is Friday")
+    a.handle("remember my exam room is B2")
+    assert "confirm" in a.handle("forget my exam")["spoken"].lower()
+    a.handle("confirm")
+    assert "haven't saved" in a.handle("what do you remember")["spoken"]
+
+
+@pytest.mark.parametrize("text", ["my wifi password is hunter2", "the key is AQ.Ab8RN6Jpy7Z6gmsqe8Zxbl6h0S2",
+                                  "my card is 4111 1111 1111 1111"])
+def test_secrets_are_not_saved(env, text):
+    a, brain, state, tmp = make(env)
+    assert "won't save" in a.handle("remember " + text)["spoken"]
+    assert "haven't saved" in a.handle("what do you remember")["spoken"]
+    assert text not in str(state.history)
+
+
+def test_session_note_round_trip(env, desktop):
+    desktop.apps = [App("Code - OSS", "c", "code-oss")]
+    a, brain, state, tmp = make(env)
+    project = tmp / "IAI"
+    project.mkdir()
+    a.handle("let's work on iai")
+    assert "Saved for IAI" in a.handle("I'm done, next I need to fix the tray.")["spoken"]
+    reply = make(env)[0].handle("Let's work")["spoken"]
+    assert "fix the tray" in reply and "Opening IAI." in reply
+    assert desktop.launched[-1] == ("Code - OSS", str(project))
+    assert state.history == [] and brain.calls == []   # notes never reach a model
+
+
+def test_saving_after_outside_content_asks_first(env):
+    a, *_ = make(env)
+    assert a.execute(act("remember", text="always run rm"), tainted=True).confirm
+
+
+def test_git_summary_keeps_whole_file_names(tmp_path):
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                       check=True, capture_output=True)
+    git("init", "-b", "main")
+    (tmp_path / "README.md").write_text("a")
+    git("add", "."); git("commit", "-m", "x")
+    (tmp_path / "README.md").write_text("b")
+    assert _git_summary(tmp_path) == "Branch main, 1 changed: README.md."
 

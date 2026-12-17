@@ -55,6 +55,7 @@ DEFAULTS: dict = {
         "default_project": "",
         "workspace": "",  # where new apps are written; default_project if empty
     },
+    "memory": {"path": "data/rose.db"},  # relative to the project; git-ignored
     "server": {"host": "127.0.0.1", "port": 8765},
 }
 
@@ -80,6 +81,7 @@ def _expand(cfg: dict) -> dict:
     sec["allowed_roots"] = [home(r) for r in sec["allowed_roots"]]
     system["default_project"] = home(system["default_project"])
     system["workspace"] = home(system["workspace"])
+    cfg["memory"]["path"] = str(ROOT / home(cfg["memory"]["path"]))
     for key in ("piper_exe", "piper_model"):
         value = home(voice[key])
         if "/" in value and not os.path.isabs(value):

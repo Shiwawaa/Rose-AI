@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Memory and coding sessions
+- **Files:** new `rose/memory.py`, `rose/skills/memory.py`; `rose/core.py`, `rose/fastpath.py`, `rose/brain.py`, `rose/config.py`, `rose/skills/__init__.py`, `tests/test_rose.py`, `README.md`.
+- **What changed:** SQLite facts (remember/recall/forget) and session notes ("I'm done" / "Let's work"); facts join the model's instructions; secrets refused.
+- **Why:** user wants results faster; memory moved ahead of the rest of step 1 testing.
+
 ### 2026-12-17 — Way forward, retry and autostart
 - **Decision:** keep Rose and borrow from isair/jarvis, OpenClaw, OpenJarvis or Jarvis-Linux (personal use only; copied code keeps its notice in `THIRD_PARTY.md`). Order: basics → dependable → memory → coding help → proactive → phone → room.
 - **Files:** `rose/brain.py`, new `install_autostart.sh`, `tests/test_rose.py`, `README.md`.

@@ -121,13 +121,15 @@ class Assistant:
         if fp:
             _, actions = fp
             parts = []
+            secret = False
             for a in actions:
                 r = self.execute(a)
+                secret = secret or r.secret
                 log.append({**a, "ok": r.ok})
                 if r.text:
                     parts.append(r.text)
             spoken = " ".join(parts)
-            if not self.pending:
+            if not self.pending and not secret:
                 h.append({"role": "user", "content": text})
                 h.append({"role": "assistant", "content": spoken or "Done."})
                 del h[:-16]
@@ -138,15 +140,17 @@ class Assistant:
         plan: Plan = self.brain.plan(messages, text)
         spoken = plan.spoken
         tainted = private = False  # set once the model has seen tool results
+        secret = False
         for step in range(MAX_STEPS):
             observations: list[str] = []
             follow = False
             for a in plan.actions:
                 r = self.execute(a, tainted=tainted)
+                secret = secret or r.secret
                 log.append({**a, "ok": r.ok})
                 if r.confirm:
                     return self._reply(r.text, log, source)
-                if a["skill"] in ("open_app", "play_music"):
+                if a["skill"] in ("open_app", "play_music") or r.secret:
                     spoken = r.text  # say what was really opened, not what the model assumed
                 if r.followup:
                     follow = True
@@ -167,7 +171,8 @@ class Assistant:
             plan = self.brain.plan(messages, text, local_only=private)
             spoken = plan.spoken
         spoken = spoken or "Done."
-        h.append({"role": "user", "content": text})
-        h.append({"role": "assistant", "content": spoken})
-        del h[:-16]
+        if not secret:
+            h.append({"role": "user", "content": text})
+            h.append({"role": "assistant", "content": spoken})
+            del h[:-16]
         return self._reply(spoken, log, source)

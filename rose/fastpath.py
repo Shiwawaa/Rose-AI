@@ -10,8 +10,35 @@ def _a(skill: str, **args) -> list[dict]:
     return [{"skill": skill, "args": args}]
 
 
+def _memory_command(text: str) -> list[dict] | None:
+    """Matched on the original wording, so saved text keeps its capitals."""
+    t = re.sub(r"[.!?,]+$", "", text.strip().replace("\u2019", "'"))
+    t = re.sub(r"^((please|rose|can you|could you)[, ]+)+", "", t, flags=re.I)
+
+    def m(pattern):
+        return re.fullmatch(pattern, t, re.I)
+
+    if got := m(r"remember(?: that)? (.+)"):
+        return _a("remember", text=got.group(1))
+    if got := m(r"what do you (?:remember|know about me)(?: about (.+))?"):
+        return _a("recall", query=got.group(1) or "")
+    if (got := m(r"forget (?:about )?(.+)")) and got.group(1).lower() not in ("it", "that", "this"):
+        return _a("forget", query=got.group(1))
+    if got := m(r"(?:i'm|i am|im) done(?: for (?:today|now|the day))?"
+                r"(?:\s*[,.;:-]\s*(.+)|\s+((?:next|tomorrow)\b.+))?"):
+        return _a("finish_session", note=got.group(1) or got.group(2) or "")
+    if got := m(r"let'?s (?:get to )?work(?: on ([\w .\-]+))?"):
+        name = got.group(1) or ""
+        if len(name.split()) <= 3:
+            return _a("start_session", project=name)
+    return None
+
+
 def match(text: str) -> tuple[str, list[dict]] | None:
     """Return (spoken, actions) if the text is a trivial command, else None."""
+    memory = _memory_command(text)
+    if memory:
+        return "", memory
     t = re.sub(r"[.!?,]+$", "", text.strip().lower())
     t = re.sub(r"^(please|rose|can you|could you)\s+", "", t)
     t = re.sub(r"\s+please$", "", t)
