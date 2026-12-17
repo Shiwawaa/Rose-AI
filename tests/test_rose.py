@@ -662,3 +662,32 @@ def test_voice_controls_reach_the_player(env, desktop, monkeypatch):
     assert sent == [("cycle", "pause"), "stop", "stop"] and len(songs) == 1 and desktop.web == []
     assert brain.calls == []
 
+
+@pytest.mark.parametrize("statuses,calls", [([503, 200], 2), ([200], 1), ([503, 503], 2)])
+def test_gemini_retries_a_busy_server_once(env, monkeypatch, statuses, calls):
+    cfg, state, _ = env
+    cfg["brain"]["cloud"].update(provider="gemini", api_key_env="GEMINI_API_KEY")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    seen = []
+
+    class Reply:
+        def __init__(self, status):
+            self.status_code = status
+
+        def raise_for_status(self):
+            if self.status_code != 200:
+                raise RuntimeError(self.status_code)
+
+        def json(self):
+            return {"choices": [{"message": {"content": "{}"}}]}
+
+    monkeypatch.setattr("rose.brain.httpx.post", lambda url, **kw: seen.append(url) or Reply(statuses[len(seen) - 1]))
+    b = Brain(cfg, state)
+    if statuses[-1] == 200:
+        assert b._cloud("s", []) == "{}"
+    else:
+        with pytest.raises(RuntimeError):
+            b._cloud("s", [])
+    assert len(seen) == calls
+

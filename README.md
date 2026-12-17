@@ -37,6 +37,8 @@ Rose uses it when Ollama fails, and first for long or "hard" requests. On the fr
 
 **Make small apps.** Raise access to CODE in the tray, then ask "make me a calculator and open it". Rose writes it under `~/Projects/RoseApps` and opens it in your browser.
 
+**Start at login.** `./install_autostart.sh` sets Rose up as a systemd user service. Logs: `journalctl --user -u rose -f`. Stop for now: `systemctl --user stop rose`. Turn off: `systemctl --user disable rose`. Stop it before running `./start_rose.sh` by hand, since both use port 8765.
+
 Linux settings are in `config.linux.yaml`, applied on top of `config.yaml`. The tray menu needs a bar with a tray (waybar's `tray` module).
 The rest of this page describes the Windows install.
 

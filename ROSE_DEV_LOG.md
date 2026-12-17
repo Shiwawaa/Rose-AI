@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Way forward, retry and autostart
+- **Decision:** keep Rose and borrow from isair/jarvis, OpenClaw, OpenJarvis or Jarvis-Linux (personal use only; copied code keeps its notice in `THIRD_PARTY.md`). Order: basics → dependable → memory → coding help → proactive → phone → room.
+- **Files:** `rose/brain.py`, new `install_autostart.sh`, `tests/test_rose.py`, `README.md`.
+- **What changed:** one retry on a Gemini 503; systemd user service starting Rose at login.
+
 ### 2026-12-17 — Rose's own music player
 - **Files:** new `rose/player.py`; `rose/skills/`, `rose/platform/`, `rose/fastpath.py`, `rose/voice/tts.py`, `rose/voice/listener.py`, `tests/test_rose.py`, `README.md`.
 - **What changed:** one mpv process plays songs; new song replaces old; pause/stop/mute; music lowers while Rose speaks; wake word always required during music.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
@@ -194,15 +195,20 @@ class Brain:
         return blocks[-1]["text"] if blocks else "{}"
 
     def _gemini(self, c: dict, system: str, msgs: list[dict]) -> str:
-        r = httpx.post(
-            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-            headers={"Authorization": f"Bearer {os.environ[c['api_key_env']]}"},
-            json={
-                "model": c["model"],
-                "messages": [{"role": "system", "content": system}] + msgs,
-                "response_format": {"type": "json_object"},
-            },
-            timeout=60,
-        )
+        for attempt in (1, 2):
+            r = httpx.post(
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                headers={"Authorization": f"Bearer {os.environ[c['api_key_env']]}"},
+                json={
+                    "model": c["model"],
+                    "messages": [{"role": "system", "content": system}] + msgs,
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=60,
+            )
+            if attempt == 1 and getattr(r, "status_code", 200) == 503:  # busy: often fine a moment later
+                time.sleep(1.5)
+                continue
+            break
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"] or "{}"
