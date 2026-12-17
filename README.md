@@ -33,6 +33,8 @@ Rose uses it when Ollama fails, and first for long or "hard" requests. On the fr
 
 **Opening things.** Say "open LibreOffice" or "open YouTube". Rose looks for an installed app first (your app menu; on Windows the Start Menu), otherwise opens the website, and if she can't tell which site you mean, a web search. There is no list to maintain.
 
+**Music.** Say "play Last Last by Burna Boy" or "open YouTube and play …". Rose opens the top result. Firefox blocks sound until you allow it once: Settings → Privacy & Security → Autoplay → add `https://www.youtube.com` → Allow Audio and Video. If lookups start failing, run `.venv/bin/pip install -U yt-dlp`.
+
 **Make small apps.** Raise access to CODE in the tray, then ask "make me a calculator and open it". Rose writes it under `~/Projects/RoseApps` and opens it in your browser.
 
 Linux settings are in `config.linux.yaml`, applied on top of `config.yaml`. The tray menu needs a bar with a tray (waybar's `tray` module).

@@ -597,3 +597,20 @@ def test_desktop_entries(tmp_path, monkeypatch):
     monkeypatch.setattr(linux, "app_dirs", lambda: [user, system])
     assert [a.name for a in REAL_INSTALLED()] == ["Good"]
 
+
+# ── music ──────────────────────────────────────────────────────
+@pytest.mark.parametrize("text", ["play Burna Boy", "play burna boy on YouTube",
+                                  "Open YouTube and play Burna Boy.", "open youtube, and play burna boy"])
+def test_music_phrases(text):
+    assert fastpath.match(text)[1] == [act("play_music", query="burna boy")]
+
+
+def test_play_opens_video_or_falls_back(env, desktop, monkeypatch):
+    a, brain, state, tmp = make(env)
+    monkeypatch.setattr("rose.skills.media.top_video", lambda q: ("dQw4w9WgXcQ", "A Song"))
+    assert a.handle("play a song by me")["spoken"] == "Playing A Song."
+    monkeypatch.setattr("rose.skills.media.top_video", lambda q: None)
+    assert "couldn't start" in a.handle("play other thing")["spoken"]
+    assert desktop.web == ["https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                           "https://www.youtube.com/results?search_query=other+thing"]
+

@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Play the song, not just search
+- **Files:** `rose/skills/media.py`, `rose/fastpath.py`, `rose/core.py`, `requirements.txt`, `tests/test_rose.py`, `README.md`.
+- **What changed:** `play_music` finds the top result with `yt-dlp` and opens the watch page; "open YouTube and play X" needs no model.
+- **Why:** only the search page was opened. Sound also needs Firefox's autoplay permission for youtube.com (user's step).
+
 ### 2026-12-17 — Apps are discovered, no lists
 - **Files:** new `rose/apps.py`; `rose/platform/`, `rose/brain.py`, `rose/core.py`, `rose/fastpath.py`, `rose/skills/`, `rose/config.py`, `config.yaml`, `config.linux.yaml`, `tests/test_rose.py`, `README.md`.
 - **What changed:** `system.apps` and `system.sites` removed. `open_app` searches installed apps (desktop entries / Start Menu), then asks the model for the site's https address, then falls back to a web search.

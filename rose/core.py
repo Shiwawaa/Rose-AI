@@ -146,7 +146,7 @@ class Assistant:
                 log.append({**a, "ok": r.ok})
                 if r.confirm:
                     return self._reply(r.text, log, source)
-                if a["skill"] == "open_app":
+                if a["skill"] in ("open_app", "play_music"):
                     spoken = r.text  # say what was really opened, not what the model assumed
                 if r.followup:
                     follow = True
