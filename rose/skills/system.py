@@ -96,6 +96,29 @@ def open_url(args, ctx: Ctx) -> Result:
     return Result(f"Opening {url}.")
 
 
+@skill("open_file", "Open a local .html file (for example an app you just wrote) in the browser.", 1,
+       {"path": "absolute path to the .html file"})
+def open_file(args, ctx: Ctx) -> Result:
+    p = Path(str(args.get("path", ""))).expanduser()
+    if not _inside_roots(p, ctx):
+        return Result("That file is outside my allowed folders.", ok=False)
+    p = p.resolve()
+    if p.suffix.lower() not in (".html", ".htm"):
+        return Result("I only open HTML pages this way.", ok=False)
+    if not p.is_file():
+        return Result(f"{p.name} doesn't exist.", ok=False)
+    browser = ctx.cfg["system"]["apps"].get("browser")
+    try:
+        if browser and not IS_WIN:
+            subprocess.Popen([browser, p.as_uri()], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        else:
+            webbrowser.open(p.as_uri())
+    except OSError as e:
+        return Result(f"Couldn't open {p.name}: {e}", ok=False)
+    return Result(f"Opening {p.name}.")
+
+
 @skill("find_files", "Search file names inside the allowed project folders.", 1,
        {"query": "part of the file name", "folder": "optional sub-folder"})
 def find_files(args, ctx: Ctx) -> Result:

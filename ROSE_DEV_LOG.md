@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Create and open small web apps
+- **Files:** `rose/skills/system.py`, `rose/brain.py`, `rose/config.py`, `rose/fastpath.py`, `config.yaml`, `config.linux.yaml`, `tests/test_rose.py`, `README.md`.
+- **What changed:** `open_file` skill for HTML inside allowed folders; `system.workspace` for new apps; build requests go to the online brain first.
+- **Why:** "make me a calculator and open it" failed because local files could not be opened.
+
 ### 2026-12-16 — Free online brain (Gemini)
 - **Files:** `rose/brain.py`, `rose/config.py`, `config.linux.yaml`, `start_rose.sh`, `tests/test_rose.py`, `README.md`.
 - **What changed:** `brain.cloud.provider` (`anthropic` | `gemini`); Linux uses Gemini's free tier; key read from `~/.config/rose/env`; brain errors are printed to the console.

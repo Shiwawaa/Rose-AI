@@ -16,7 +16,8 @@ brain:
     api_key_env: ANTHROPIC_API_KEY
     escalate_min_chars: 350        # long/complex requests go to the cloud brain
     escalate_keywords: ["analyze", "analyse", "write a script", "write code",
-                        "debug", "architecture", "step by step", "plan my", "think hard"]
+                        "debug", "architecture", "step by step", "plan my", "think hard",
+                        "make me a", "build a", "create a"]
   local_only: false                # true = never send anything to the cloud (tray toggle too)
 
 voice:

@@ -21,6 +21,7 @@ system:
   shell: bash
   opencode_cmd: "~/.opencode/bin/opencode run"
   default_project: '~/Projects/Rose'
+  workspace: '~/Projects/RoseApps'
   apps:
     "vs code": code
     "code": code

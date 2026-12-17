@@ -31,6 +31,8 @@ read -rsp "Gemini key: " k && printf 'GEMINI_API_KEY=%s\n' "$k" > ~/.config/rose
 
 Rose uses it when Ollama fails, and first for long or "hard" requests. On the free tier Google may use what is sent to improve its products; tray → **Local only** turns it off.
 
+**Make small apps.** Raise access to CODE in the tray, then ask "make me a calculator and open it". Rose writes it under `~/Projects/RoseApps` and opens it in your browser.
+
 Linux settings are in `config.linux.yaml`, applied on top of `config.yaml`. The tray menu needs a bar with a tray (waybar's `tray` module).
 The rest of this page describes the Windows install.
 

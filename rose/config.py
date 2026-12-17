@@ -53,6 +53,7 @@ DEFAULTS: dict = {
         "wsl_distro": "archlinux",
         "opencode_cmd": "opencode run",
         "default_project": "",
+        "workspace": "",  # where new apps are written; default_project if empty
         "apps": {},
     },
     "server": {"host": "127.0.0.1", "port": 8765},
@@ -79,6 +80,7 @@ def _expand(cfg: dict) -> dict:
     sec, system, voice = cfg["security"], cfg["system"], cfg["voice"]
     sec["allowed_roots"] = [home(r) for r in sec["allowed_roots"]]
     system["default_project"] = home(system["default_project"])
+    system["workspace"] = home(system["workspace"])
     for key in ("piper_exe", "piper_model"):
         value = home(voice[key])
         if "/" in value and not os.path.isabs(value):

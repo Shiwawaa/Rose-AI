@@ -34,6 +34,8 @@ def match(text: str) -> tuple[str, list[dict]] | None:
     m = re.fullmatch(r"(?:open|launch|start) (.+)", t)
     if m:
         target = re.sub(r"^(the|my)\s+", "", m.group(1)).strip()
+        if target.endswith((".html", ".htm")) and not target.startswith("http"):
+            return None  # a local page: let the brain find it and use open_file
         if _URLISH.match(target):
             return "", _a("open_url", url=target)
         return "", _a("open_app", name=target)

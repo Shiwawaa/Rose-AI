@@ -508,3 +508,23 @@ def test_prompt_lists_configured_apps(env):
     cfg, *_ = env
     cfg["system"]["apps"] = {"kitty": "kitty", "libre office": "libreoffice"}
     assert "kitty, libre office" in build_system(cfg, 1, "APPS")
+
+
+# ── opening local pages ────────────────────────────────────────
+def test_open_file_scope(env, monkeypatch):
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    a, brain, state, tmp = make(env)
+    page = tmp / "calc.html"; page.write_text("<p>hi</p>")
+    other = tmp / "run.sh"; other.write_text("x")
+    outside = tmp.parent / f"{tmp.name}-x.html"; outside.write_text("x")
+    for bad in (outside, other, tmp / "missing.html", tmp / ".." / outside.name):
+        assert not a.execute(act("open_file", path=str(bad))).ok
+    assert opened == []
+    assert a.execute(act("open_file", path=str(page))).ok and opened == [page.as_uri()]
+    assert a.execute(act("open_file", path=str(page)), tainted=True).confirm
+
+
+def test_local_page_is_not_a_url():
+    assert fastpath.match("open calculator.html") is None
+    assert fastpath.match("open youtube.com")[1][0]["skill"] == "open_url"
