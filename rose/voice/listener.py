@@ -8,6 +8,7 @@ import time
 
 import numpy as np
 
+from ..player import player
 from .segmenter import Segmenter
 from .wake import extract_command, is_noise
 
@@ -29,10 +30,12 @@ class Listener(threading.Thread):
         self.q: queue.Queue = queue.Queue(maxsize=400)
         self.seg = Segmenter(SR, 32, min_rms=self.v["min_rms"])
         self.awake_until = 0.0
+        self.asked = False  # True when you opened the window yourself
         self.stop_flag = threading.Event()
 
     # called from the tray ("Talk now")
     def open_window(self, seconds: float | None = None):
+        self.asked = True
         self.awake_until = time.time() + (seconds or self.v["followup_s"])
         self.state.set_activity("listening")
         beep(1200, 70)
@@ -80,7 +83,8 @@ class Listener(threading.Thread):
         if is_noise(text):
             return
         now = time.time()
-        in_window = now < self.awake_until
+        # while music plays, lyrics must not pass as follow-up commands
+        in_window = now < self.awake_until and (self.asked or not player.playing)
         cmd = extract_command(text, self.v["wake_regex"])
         if cmd is None:
             if not in_window:
@@ -90,6 +94,7 @@ class Listener(threading.Thread):
             self.open_window()  # "Hey Rose" alone → listen for the next sentence
             return
         beep(1000, 50)
+        self.asked = False
         self.state.set_activity("thinking")
         reply = self.assistant.handle(cmd, source="voice")
         spoken = reply["spoken"]

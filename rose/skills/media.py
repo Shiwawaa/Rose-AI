@@ -5,15 +5,16 @@ import re
 import urllib.parse
 import webbrowser
 
-from ..platform import backend
+from ..platform import IS_WIN, backend
+from ..player import player
 from . import Ctx, Result, skill
 
 ACTIONS = {"playpause": "Done.", "next": "Next track.", "previous": "Previous track.",
-           "mute": "Toggled mute.", "volume_up": "Volume up.", "volume_down": "Volume down."}
+           "mute": "Toggled mute.", "stop": "Stopped.", "volume_up": "Volume up.", "volume_down": "Volume down."}
 
 
 @skill("media_control", "Control whatever is playing and the system volume.", 0,
-       {"action": "playpause | next | previous | mute | volume_up | volume_down", "steps": "volume change in percent (default 5)"})
+       {"action": "playpause | stop | next | previous | mute | volume_up | volume_down", "steps": "volume change in percent (default 5)"})
 def media_control(args, ctx: Ctx) -> Result:
     action = str(args.get("action", "")).lower()
     if action not in ACTIONS:
@@ -22,6 +23,15 @@ def media_control(args, ctx: Ctx) -> Result:
         percent = max(1, min(50, int(args.get("steps", 5))))
     except (TypeError, ValueError):
         percent = 5
+    if player.playing:  # Rose's own song comes first; volume keys stay system-wide
+        if action == "stop":
+            player.stop()
+            return Result(ACTIONS[action])
+        if action in ("playpause", "mute"):
+            reply = player.command("cycle", "pause" if action == "playpause" else "mute")
+            return Result(ACTIONS[action]) if reply else Result("My player isn't responding.", ok=False)
+        if action in ("next", "previous"):
+            return Result("I play one song at a time. Tell me which one you want.", ok=False)
     error = backend.media(action, percent)
     if error:
         return Result(error, ok=False)
@@ -49,7 +59,13 @@ def play_music(args, ctx: Ctx) -> Result:
         return Result("What should I play?", ok=False)
     found = top_video(q)
     if found:
-        webbrowser.open("https://www.youtube.com/watch?v=" + found[0])
-        return Result(f"Playing {found[1]}.")
+        url = "https://www.youtube.com/watch?v=" + found[0]
+        if player.available() and player.play(url):
+            return Result(f"Playing {found[1]}.")
+        webbrowser.open(url)
+        if IS_WIN:
+            return Result(f"Playing {found[1]}.")
+        why = "my player failed" if player.available() else "mpv isn't installed"
+        return Result(f"I opened {found[1]} in the browser because {why}.")
     webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q))
     return Result(f"I couldn't start it, so here are YouTube's results for {q}.")

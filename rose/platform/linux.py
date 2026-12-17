@@ -12,7 +12,7 @@ from ..apps import App
 from ..permissions import is_destructive
 
 SINK = "@DEFAULT_AUDIO_SINK@"
-_PLAYER = {"playpause": "play-pause", "next": "next", "previous": "previous"}
+_PLAYER = {"playpause": "play-pause", "next": "next", "previous": "previous", "stop": "pause"}
 
 
 def media_argv(action: str, percent: int) -> list[str]:

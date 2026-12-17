@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Rose's own music player
+- **Files:** new `rose/player.py`; `rose/skills/`, `rose/platform/`, `rose/fastpath.py`, `rose/voice/tts.py`, `rose/voice/listener.py`, `tests/test_rose.py`, `README.md`.
+- **What changed:** one mpv process plays songs; new song replaces old; pause/stop/mute; music lowers while Rose speaks; wake word always required during music.
+- **Why:** browser autoplay was blocked and songs overlapped in separate tabs. Windows still uses the browser.
+
 ### 2026-12-17 — Play the song, not just search
 - **Files:** `rose/skills/media.py`, `rose/fastpath.py`, `rose/core.py`, `requirements.txt`, `tests/test_rose.py`, `README.md`.
 - **What changed:** `play_music` finds the top result with `yt-dlp` and opens the watch page; "open YouTube and play X" needs no model.

@@ -14,6 +14,7 @@ from pathlib import Path, PureWindowsPath
 
 from .. import apps
 from ..platform import backend
+from ..player import player
 from ..permissions import command_allowed_l2, is_destructive, is_read_only
 from . import Ctx, Result, skill
 
@@ -64,6 +65,7 @@ def get_time(args, ctx: Ctx) -> Result:
 @skill("stop_speaking", "Stop talking immediately.", 0)
 def stop_speaking(args, ctx: Ctx) -> Result:
     ctx.stop_speaking()
+    player.stop()  # "stop" also ends the song
     return Result("")
 
 

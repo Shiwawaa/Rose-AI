@@ -8,6 +8,7 @@ import tempfile
 import threading
 
 from ..platform import IS_WIN
+from ..player import player
 
 _SAPI_SCRIPT = r"""
 Add-Type -AssemblyName System.Speech
@@ -41,6 +42,7 @@ class TTS:
         with self._lock:  # one voice at a time
             self.speaking = True
             self._stopped = False
+            player.duck()  # lower the song while Rose talks
             try:
                 if self.backend == "piper":
                     self._piper(text)
@@ -51,6 +53,7 @@ class TTS:
             finally:
                 self._proc = None
                 self.speaking = False
+                player.unduck()
 
     def stop(self):
         self._stopped = True

@@ -10,6 +10,7 @@ from rose import fastpath
 from rose.apps import App, find
 from rose.brain import Brain, Plan, normalize, parse_plan, safe_site
 from rose.core import Assistant
+from rose.player import Player, player
 from rose.permissions import command_allowed_l2, is_destructive
 from rose.platform import backend, linux
 from rose.server import create_app
@@ -44,6 +45,7 @@ def desktop(monkeypatch):
     monkeypatch.setattr(backend, "default_browser", lambda: "firefox")
     monkeypatch.setattr(backend, "launch", lambda app, uri=None: Desktop.launched.append((app.name, uri)))
     monkeypatch.setattr("webbrowser.open", Desktop.web.append)
+    monkeypatch.setattr(player, "available", lambda: False)  # no real mpv in tests
     return Desktop
 
 
@@ -608,9 +610,55 @@ def test_music_phrases(text):
 def test_play_opens_video_or_falls_back(env, desktop, monkeypatch):
     a, brain, state, tmp = make(env)
     monkeypatch.setattr("rose.skills.media.top_video", lambda q: ("dQw4w9WgXcQ", "A Song"))
-    assert a.handle("play a song by me")["spoken"] == "Playing A Song."
+    assert "A Song in the browser" in a.handle("play a song by me")["spoken"]
     monkeypatch.setattr("rose.skills.media.top_video", lambda q: None)
     assert "couldn't start" in a.handle("play other thing")["spoken"]
     assert desktop.web == ["https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                            "https://www.youtube.com/results?search_query=other+thing"]
+
+
+class FakeMpv:
+    started = []
+
+    def __init__(self, argv, **kw):
+        self.url, self.done = argv[-1], False
+        FakeMpv.started.append(self)
+
+    def poll(self):
+        return 0 if self.done else None
+
+    def terminate(self):
+        self.done = True
+
+    def wait(self, timeout=None):
+        return 0
+
+
+def test_new_song_replaces_the_old_one(monkeypatch):
+    FakeMpv.started = []
+    monkeypatch.setattr("subprocess.Popen", FakeMpv)
+    monkeypatch.setattr("time.monotonic", iter(range(0, 1000, 5)).__next__)  # skip the start-up wait
+    p = Player()
+    assert p.play("one") and p.play("two")
+    first, second = FakeMpv.started
+    assert first.done and not second.done and second.url == "two" and p.playing
+    p.stop()
+    assert second.done and not p.playing
+
+
+def test_voice_controls_reach_the_player(env, desktop, monkeypatch):
+    sent, songs = [], []
+    a, brain, state, tmp = make(env)
+    monkeypatch.setattr(Player, "playing", property(lambda self: True))
+    monkeypatch.setattr(player, "available", lambda: True)
+    monkeypatch.setattr(player, "play", lambda url: songs.append(url) or True)
+    monkeypatch.setattr(player, "stop", lambda: sent.append("stop"))
+    monkeypatch.setattr(player, "command", lambda *c: sent.append(c) or {"error": "success"})
+    monkeypatch.setattr("rose.skills.media.top_video", lambda q: ("dQw4w9WgXcQ", q))
+    assert a.handle("no, play burna boy instead")["spoken"] == "Playing burna boy."
+    a.handle("pause")
+    a.handle("stop the music")
+    a.handle("stop")
+    assert sent == [("cycle", "pause"), "stop", "stop"] and len(songs) == 1 and desktop.web == []
+    assert brain.calls == []
 

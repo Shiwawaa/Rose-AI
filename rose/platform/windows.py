@@ -10,7 +10,7 @@ from ..apps import App
 
 VK = {
     "playpause": 0xB3, "next": 0xB0, "previous": 0xB1,
-    "mute": 0xAD, "volume_up": 0xAF, "volume_down": 0xAE,
+    "stop": 0xB2, "mute": 0xAD, "volume_up": 0xAF, "volume_down": 0xAE,
 }
 
 

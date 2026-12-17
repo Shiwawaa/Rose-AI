@@ -15,9 +15,14 @@ def match(text: str) -> tuple[str, list[dict]] | None:
     t = re.sub(r"[.!?,]+$", "", text.strip().lower())
     t = re.sub(r"^(please|rose|can you|could you)\s+", "", t)
     t = re.sub(r"\s+please$", "", t)
+    t = re.sub(r"^(no|actually|wait)\b[, ]+(?=play\b)", "", t)  # changing your mind
+    if t.startswith("play "):
+        t = re.sub(r"\s+instead$", "", t)
 
     if re.fullmatch(r"(stop|cancel|be quiet|shut up|silence|enough)", t):
         return "", _a("stop_speaking")
+    if re.fullmatch(r"stop (the |this )?(music|song|video)", t):
+        return "", _a("media_control", action="stop")
     if re.fullmatch(r"(what('?s| is) the time|what time is it|time)", t):
         return "", _a("get_time")
     if re.fullmatch(r"(pause|resume|play|pause (the )?(music|song|video)|play (the )?(music|song)|resume (the )?(music|song))", t):
