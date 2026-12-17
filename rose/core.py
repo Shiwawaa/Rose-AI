@@ -10,7 +10,7 @@ from typing import Callable
 from . import fastpath
 from .brain import Brain, Plan
 from .skills import REGISTRY, Ctx, Result, load_all
-from .skills.system import _inside_roots, is_known_name
+from .skills.system import _inside_roots
 from .state import LEVEL_NAMES, State
 
 MAX_STEPS = 3
@@ -37,7 +37,8 @@ class Assistant:
         self.lock = threading.Lock()
         self.pending: dict | None = None  # {"skill","args","why","expires"}
         self.ctx = Ctx(state=state, cfg=cfg, notify=self._async_notify,
-                       stop_speaking=stop_speaking or (lambda: None))
+                       stop_speaking=stop_speaking or (lambda: None),
+                       lookup=getattr(self.brain, "website", lambda name: None))
 
     # ── async messages (e.g. OpenCode finished) ────────────────
     def _async_notify(self, text: str):
@@ -117,8 +118,6 @@ class Assistant:
 
         # 2) fast path (no LLM)
         fp = fastpath.match(text)
-        if fp and any(a["skill"] == "open_app" and not is_known_name(a["args"]["name"], self.cfg) for a in fp[1]):
-            fp = None  # not a listed app or site: maybe a website the model knows
         if fp:
             _, actions = fp
             parts = []
@@ -147,6 +146,8 @@ class Assistant:
                 log.append({**a, "ok": r.ok})
                 if r.confirm:
                     return self._reply(r.text, log, source)
+                if a["skill"] == "open_app":
+                    spoken = r.text  # say what was really opened, not what the model assumed
                 if r.followup:
                     follow = True
                     private = private or r.private

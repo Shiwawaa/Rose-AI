@@ -145,6 +145,11 @@ Capability upgrades:
 
 ## 9. Changelog (newest first)
 
+### 2026-12-17 — Apps are discovered, no lists
+- **Files:** new `rose/apps.py`; `rose/platform/`, `rose/brain.py`, `rose/core.py`, `rose/fastpath.py`, `rose/skills/`, `rose/config.py`, `config.yaml`, `config.linux.yaml`, `tests/test_rose.py`, `README.md`.
+- **What changed:** `system.apps` and `system.sites` removed. `open_app` searches installed apps (desktop entries / Start Menu), then asks the model for the site's https address, then falls back to a web search.
+- **Why:** user wants Rose to recognise apps and websites without being given a list. Windows discovery not yet tested.
+
 ### 2026-12-17 — Open websites by name
 - **Files:** `config.yaml`, `rose/config.py`, `rose/skills/system.py`, `rose/core.py`, `rose/brain.py`, `rose/fastpath.py`, `tests/test_rose.py`, `README.md`.
 - **What changed:** `system.sites` list; unknown names go to the model instead of being refused; "go to X" works.

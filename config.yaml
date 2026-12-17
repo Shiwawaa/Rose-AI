@@ -49,39 +49,6 @@ system:
   wsl_distro: archlinux
   opencode_cmd: "opencode run"     # executed inside WSL: <cmd> "<task>"
   default_project: 'C:\Users\andym\Documents\Projects\Amg'
-  sites:                           # spoken name → web address
-    "github": https://github.com
-    "git hub": https://github.com
-    "youtube": https://www.youtube.com
-    "gmail": https://mail.google.com
-    "google": https://www.google.com
-    "google drive": https://drive.google.com
-    "whatsapp": https://web.whatsapp.com
-    "whatsapp web": https://web.whatsapp.com
-    "linkedin": https://www.linkedin.com
-    "chatgpt": https://chatgpt.com
-    "claude": https://claude.ai
-    "stack overflow": https://stackoverflow.com
-    "notion": https://www.notion.so
-    "figma": https://www.figma.com
-    "netflix": https://www.netflix.com
-    "wikipedia": https://www.wikipedia.org
-  apps:                            # spoken name → what to launch
-    "vs code": code
-    "code": code
-    "browser": msedge
-    "chrome": chrome
-    "edge": msedge
-    "notepad": notepad
-    "calculator": calc
-    "terminal": wt
-    "powershell": powershell
-    "explorer": explorer
-    "files": explorer
-    "spotify": spotify
-    "vmware": vmware
-    "settings": "ms-settings:"
-
 server:
   host: 127.0.0.1
   port: 8765

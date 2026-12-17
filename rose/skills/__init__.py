@@ -16,6 +16,7 @@ class Ctx:
     cfg: dict
     notify: Callable[[str], None] = lambda text: None   # speak/post a later message
     stop_speaking: Callable[[], None] = lambda: None
+    lookup: Callable[[str], str | None] = lambda name: None  # website name → address
 
 
 @dataclass

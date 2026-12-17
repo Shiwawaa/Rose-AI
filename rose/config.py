@@ -54,8 +54,6 @@ DEFAULTS: dict = {
         "opencode_cmd": "opencode run",
         "default_project": "",
         "workspace": "",  # where new apps are written; default_project if empty
-        "apps": {},
-        "sites": {},  # spoken name → web address
     },
     "server": {"host": "127.0.0.1", "port": 8765},
 }
@@ -97,7 +95,5 @@ def load(path: str | Path | None = None) -> dict:
     user = _read(ROOT / "config.yaml")
     if sys.platform.startswith("linux"):
         over = _read(ROOT / "config.linux.yaml")
-        if "apps" in over.get("system", {}):
-            user.get("system", {}).pop("apps", None)  # replace the Windows app list, don't mix
         user = _merge(user, over)
     return _expand(_merge(DEFAULTS, user))

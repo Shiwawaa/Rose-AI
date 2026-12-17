@@ -7,10 +7,11 @@ from fastapi.testclient import TestClient
 
 from rose import config as cfgmod
 from rose import fastpath
-from rose.brain import Brain, Plan, build_system, normalize, parse_plan
+from rose.apps import App, find
+from rose.brain import Brain, Plan, normalize, parse_plan, safe_site
 from rose.core import Assistant
 from rose.permissions import command_allowed_l2, is_destructive
-from rose.platform import linux
+from rose.platform import backend, linux
 from rose.server import create_app
 from rose.skills import REGISTRY
 from rose.state import State
@@ -28,6 +29,22 @@ class FakeBrain:
     def plan(self, messages, text, local_only=False):
         self.calls.append(messages)
         return self.plans.pop(0) if self.plans else Plan(spoken="ok")
+
+
+REAL_INSTALLED = linux.installed_apps
+
+
+@pytest.fixture(autouse=True)
+def desktop(monkeypatch):
+    """No test may see or launch the real apps and browser."""
+    class Desktop:
+        apps, launched, web = [], [], []
+    Desktop.apps, Desktop.launched, Desktop.web = [], [], []
+    monkeypatch.setattr(backend, "installed_apps", lambda: Desktop.apps)
+    monkeypatch.setattr(backend, "default_browser", lambda: "firefox")
+    monkeypatch.setattr(backend, "launch", lambda app, uri=None: Desktop.launched.append((app.name, uri)))
+    monkeypatch.setattr("webbrowser.open", Desktop.web.append)
+    return Desktop
 
 
 @pytest.fixture
@@ -383,12 +400,6 @@ def test_action_after_tool_result_asks_first(env, monkeypatch):
     assert "confirm" in r["spoken"].lower() and opened == []
 
 
-def test_unlisted_app_is_refused(env, monkeypatch):
-    ran = []
-    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: ran.append(a))
-    a, *_ = make(env)
-    r = a.execute(act("open_app", name="logoff"))
-    assert not r.ok and "system.apps" in r.text and ran == []
 
 
 def test_file_contents_never_reach_cloud(env, monkeypatch):
@@ -446,7 +457,6 @@ def test_media_failure_is_reported(env, monkeypatch):
 def test_linux_config_overlay(monkeypatch):
     monkeypatch.setattr("sys.platform", "linux")
     cfg = cfgmod.load()
-    assert cfg["system"]["apps"]["terminal"] == "kitty" and "notepad" not in cfg["system"]["apps"]
     assert cfg["voice"]["tts_backend"] == "piper"
     assert not cfg["security"]["allowed_roots"][0].startswith("~")
 
@@ -504,10 +514,6 @@ def test_gemini_answers_when_local_is_down(env, monkeypatch):
     assert len(seen) == 1  # private results never go online
 
 
-def test_prompt_lists_configured_apps(env):
-    cfg, *_ = env
-    cfg["system"]["apps"] = {"kitty": "kitty", "libre office": "libreoffice"}
-    assert "kitty, libre office" in build_system(cfg, 1, "APPS")
 
 
 # ── opening local pages ────────────────────────────────────────
@@ -531,19 +537,63 @@ def test_local_page_is_not_a_url():
 
 
 # ── websites by name ───────────────────────────────────────────
-def test_sites_apps_and_unknown_names(env, monkeypatch):
-    opened, ran = [], []
-    monkeypatch.setattr("webbrowser.open", opened.append)
-    monkeypatch.setattr("subprocess.Popen", lambda argv, **k: ran.append(argv))
-    cfg = env[0]
-    cfg["system"]["sites"] = {"GitHub": "https://github.com", "code": "https://example.com"}
-    cfg["system"]["apps"] = {"code": "code"}
-    a, brain, state, tmp = make(env, Plan(actions=[act("open_url", url="https://www.notion.so")]))
 
-    a.handle("go to github")
-    assert opened == ["https://github.com"] and brain.calls == []
-    a.handle("open code")                       # an installed app wins over a site
-    assert len(ran) == 1 and len(opened) == 1
-    a.handle("open notion")                     # unknown: the model picks the address
-    assert len(brain.calls) == 1 and opened[-1] == "https://www.notion.so"
-    assert a.execute(act("open_app", name="github"), tainted=True).confirm
+
+# ── finding apps and websites ──────────────────────────────────
+APPS = [App("Code - OSS", "c", "code-oss"), App("LibreOffice", "l", "libreoffice-startcenter"),
+        App("LibreOffice Writer", "w", "libreoffice-writer"), App("Dolphin", "d", "org.kde.dolphin", "File Manager", ("FileManager",)),
+        App("Chromium", "x", "chromium", categories=("WebBrowser",)), App("Firefox", "f", "firefox", categories=("WebBrowser",))]
+
+
+@pytest.mark.parametrize("spoken,name", [
+    ("libre office", "LibreOffice"), ("writer", "LibreOffice Writer"), ("vs code", "Code - OSS"),
+    ("file manager", "Dolphin"), ("dolphin", "Dolphin"), ("browser", "Firefox"), ("chrome", "Chromium"),
+    ("youtube", None), ("office", None), ("fire", None), ("logoff", None),
+])
+def test_find_app(spoken, name):
+    got = find(spoken, APPS, "firefox")
+    assert (got.name if got else None) == name
+
+
+def test_open_installed_web_and_search(env, desktop):
+    desktop.apps = APPS
+    a, brain, state, tmp = make(env)
+    a.ctx.lookup = {"youtube": "https://www.youtube.com"}.get
+    assert a.handle("open libre office")["spoken"] == "Opening LibreOffice."
+    assert a.handle("open youtube")["spoken"] == "Opening youtube at www.youtube.com."
+    assert "searched the web" in a.handle("open zzqx")["spoken"]
+    assert desktop.launched == [("LibreOffice", None)] and brain.calls == []
+    assert desktop.web == ["https://www.youtube.com", "https://duckduckgo.com/?q=zzqx"]
+    assert a.execute(act("open_app", name="youtube"), tainted=True).confirm
+
+
+@pytest.mark.parametrize("url", ["http://x.com", "file:///etc/passwd", "https://bank.com@evil.com",
+                                 "https://localhost", "javascript:alert(1)", "https://a.com/ b", None])
+def test_bad_addresses_are_rejected(url):
+    assert safe_site(url) is None
+
+
+def test_website_lookup(env, monkeypatch):
+    cfg, state, _ = env
+    b = Brain(cfg, state)
+    monkeypatch.setattr(b, "_local", lambda s, m: '{"url": "https://github.com"}')
+    assert b.website("github") == "https://github.com"
+    monkeypatch.setattr(b, "_local", lambda s, m: '{"url": null}')
+    assert b.website("nonsense") is None
+
+
+def test_desktop_entries(tmp_path, monkeypatch):
+    user, system = tmp_path / "user", tmp_path / "system"
+    user.mkdir(); system.mkdir()
+
+    def entry(folder, file, name, extra="", command="x"):
+        (folder / f"{file}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={command}\n{extra}")
+
+    entry(system, "good", "Good")
+    entry(system, "hidden", "Hidden", "NoDisplay=true\n")
+    entry(system, "off", "Power Off", command="systemctl poweroff")
+    entry(system, "gone", "Removed")
+    entry(user, "gone", "Removed", "Hidden=true\n")     # the user's entry masks the system one
+    monkeypatch.setattr(linux, "app_dirs", lambda: [user, system])
+    assert [a.name for a in REAL_INSTALLED()] == ["Good"]
+

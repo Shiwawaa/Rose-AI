@@ -38,6 +38,8 @@ def match(text: str) -> tuple[str, list[dict]] | None:
             return None  # a local page: let the brain find it and use open_file
         if _URLISH.match(target):
             return "", _a("open_url", url=target)
+        if len(target.split()) > 3 or " and " in f" {target} ":
+            return None  # more than a name: let the brain work it out
         return "", _a("open_app", name=target)
     m = re.fullmatch(r"play (.+?)( on youtube)?", t)
     if m:

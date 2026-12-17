@@ -1,4 +1,4 @@
-# Linux settings, applied on top of config.yaml. The app list here replaces the Windows one.
+# Linux settings, applied on top of config.yaml.
 brain:
   local:
     model: "huihui_ai/qwen2.5-abliterate:3b"
@@ -22,14 +22,3 @@ system:
   opencode_cmd: "~/.opencode/bin/opencode run"
   default_project: '~/Projects/Rose'
   workspace: '~/Projects/RoseApps'
-  apps:
-    "vs code": code
-    "code": code
-    "browser": firefox
-    "firefox": firefox
-    "terminal": kitty
-    "explorer": dolphin
-    "files": dolphin
-    "libreoffice": libreoffice
-    "libre office": libreoffice
-    "office": libreoffice

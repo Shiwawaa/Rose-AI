@@ -31,7 +31,7 @@ read -rsp "Gemini key: " k && printf 'GEMINI_API_KEY=%s\n' "$k" > ~/.config/rose
 
 Rose uses it when Ollama fails, and first for long or "hard" requests. On the free tier Google may use what is sent to improve its products; tray → **Local only** turns it off.
 
-**Websites.** Say "open GitHub" or "go to YouTube". Names and addresses are under `system.sites` in `config.yaml`; add the ones you use. For other names the model picks the address, and it can guess wrong.
+**Opening things.** Say "open LibreOffice" or "open YouTube". Rose looks for an installed app first (your app menu; on Windows the Start Menu), otherwise opens the website, and if she can't tell which site you mean, a web search. There is no list to maintain.
 
 **Make small apps.** Raise access to CODE in the tray, then ask "make me a calculator and open it". Rose writes it under `~/Projects/RoseApps` and opens it in your browser.
 
@@ -105,7 +105,7 @@ Right-click the tray icon → **Access level**:
 | Level | Name | Rose can… |
 |---|---|---|
 | 0 | SAFE | chat, weather, web search, time, volume/media keys, bedroom devices |
-| **1** | **APPS** *(default)* | + open the apps listed in `config.yaml` and URLs, search & read files **inside your Projects folder** |
+| **1** | **APPS** *(default)* | + open installed apps and websites, search & read files **inside your Projects folder** |
 | 2 | CODE | + write files in Projects (auto `.bak` backup, not inside `.git`), run allow-listed commands (read-only ones such as `git status` or `ls` run straight away; `pytest`, `git commit` and anything reaching outside your folders ask first), **hand coding tasks to OpenCode** after you confirm (runs in WSL, tells you when finished) |
 | 3 | FULL | + any command, any file anywhere. **Auto-expires after 30 min** (`security.full_control_minutes`). Tray icon turns red. |
 
@@ -120,7 +120,7 @@ Safety rules that hold at **every** level, including FULL:
 ## What's where
 
 ```
-config.yaml            all settings (apps list, folders, voice, models)
+config.yaml            all settings (folders, voice, models)
 rose/brain.py          local Ollama + cloud routing, JSON plan parsing
 rose/core.py           fast-path → brain → permission gate → skills → confirmation
 rose/skills/           system.py (apps/files/commands/OpenCode) web.py media.py home.py

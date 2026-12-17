@@ -8,9 +8,11 @@ import shlex
 import subprocess
 import sys
 import threading
+import urllib.parse
 import webbrowser
 from pathlib import Path, PureWindowsPath
 
+from .. import apps
 from ..platform import backend
 from ..permissions import command_allowed_l2, is_destructive, is_read_only
 from . import Ctx, Result, skill
@@ -65,36 +67,28 @@ def stop_speaking(args, ctx: Ctx) -> Result:
     return Result("")
 
 
-def _lookup(table: dict, name: str):
-    return {k.lower(): v for k, v in table.items()}.get(name.strip().lower())
+def _installed(name: str):
+    return apps.find(name, backend.installed_apps(), backend.default_browser())
 
 
-def is_known_name(name: str, cfg: dict) -> bool:
-    system = cfg["system"]
-    return bool(_lookup(system["apps"], name) or _lookup(system["sites"], name))
-
-
-@skill("open_app", "Launch an application by its spoken name.", 1, {"name": "app name, e.g. 'vs code'"})
+@skill("open_app", "Open an installed app, website or web app by name.", 1, {"name": "e.g. 'vs code' or 'youtube'"})
 def open_app(args, ctx: Ctx) -> Result:
     name = str(args.get("name", "")).strip()
     if not name or not _SAFE_APP.match(name):
-        return Result("I can't launch that name.", ok=False)
-    target = _lookup(ctx.cfg["system"]["apps"], name)
-    if not target:
-        site = _lookup(ctx.cfg["system"]["sites"], name)
-        if site:
-            opened = open_url({"url": site}, ctx)
-            return Result(f"Opening {name}.") if opened.ok else opened
-        return Result(f"{name} isn't in my app list. Add it under system.apps in your config first.", ok=False)
-    try:
-        if IS_WIN:
-            subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
-        else:
-            subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             start_new_session=True)  # the app outlives Rose
-        return Result(f"Opening {name}.")
-    except Exception as e:
-        return Result(f"Couldn't open {name}: {e}", ok=False)
+        return Result("I can't open that name.", ok=False)
+    app = _installed(name)
+    if app:
+        try:
+            backend.launch(app)
+        except OSError as e:
+            return Result(f"Couldn't open {app.name}: {e}", ok=False)
+        return Result(f"Opening {app.name}.")
+    url = ctx.lookup(name)
+    if url:
+        webbrowser.open(url)
+        return Result(f"Opening {name} at {urllib.parse.urlparse(url).hostname}.")
+    webbrowser.open("https://duckduckgo.com/?q=" + urllib.parse.quote_plus(name))
+    return Result(f"I couldn't find {name}, so I searched the web for it.")
 
 
 @skill("open_url", "Open a web page in the default browser.", 1, {"url": "http(s) URL"})
@@ -119,11 +113,10 @@ def open_file(args, ctx: Ctx) -> Result:
         return Result("I only open HTML pages this way.", ok=False)
     if not p.is_file():
         return Result(f"{p.name} doesn't exist.", ok=False)
-    browser = ctx.cfg["system"]["apps"].get("browser")
     try:
-        if browser and not IS_WIN:
-            subprocess.Popen([browser, p.as_uri()], stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
+        browser = _installed("browser")
+        if browser:
+            backend.launch(browser, p.as_uri())
         else:
             webbrowser.open(p.as_uri())
     except OSError as e:

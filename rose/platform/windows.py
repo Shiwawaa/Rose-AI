@@ -1,7 +1,12 @@
 """Windows: virtual media keys, PowerShell / cmd, coding agent inside WSL."""
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+from pathlib import Path
+
+from ..apps import App
 
 VK = {
     "playpause": 0xB3, "next": 0xB0, "previous": 0xB1,
@@ -39,3 +44,28 @@ def agent_dir(project: str) -> str:
     if not m:
         return project.replace("\\", "/")
     return f"/mnt/{m.group(1).lower()}/" + m.group(2).replace("\\", "/")
+
+
+# ── installed apps (Start Menu shortcuts) ──────────────────────
+# Windows' own tools mostly have no shortcut, so they are named here.
+BUILTIN = [App("Notepad", "notepad"), App("Calculator", "calc", categories=("Calculator",)),
+           App("File Explorer", "explorer", categories=("FileManager",)),
+           App("Terminal", "wt", categories=("TerminalEmulator",)), App("Settings", "ms-settings:")]
+
+
+def installed_apps() -> list[App]:
+    apps = list(BUILTIN)
+    for base in ("APPDATA", "PROGRAMDATA"):
+        root = Path(os.environ.get(base, "")) / "Microsoft/Windows/Start Menu/Programs"
+        if os.environ.get(base) and root.is_dir():
+            apps += [App(f.stem, str(f), f.stem) for f in root.rglob("*.lnk")
+                     if "uninstall" not in f.stem.lower()]
+    return apps
+
+
+def default_browser() -> str:
+    return ""
+
+
+def launch(app: App, uri: str | None = None) -> None:
+    subprocess.Popen(["cmd", "/c", "start", "", app.target] + ([uri] if uri else []), shell=False)
